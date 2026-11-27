@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import BrandMark from '#/components/BrandMark.vue';
 import IconifyIcon from '#/components/IconifyIcon.vue';
+import SceneArtwork from '#/views/studyRoom/SceneArtwork.vue';
 import {
   locked,
   loginUrl,
@@ -19,6 +20,7 @@ function switchAccount() {
 
 <template>
   <div class="auth-page login-page">
+    <SceneArtwork class="auth-wallpaper" scene="rain" />
     <div class="auth-backdrop" aria-hidden="true" />
     <main class="auth-card login-card">
       <div class="login-brand">
@@ -29,7 +31,7 @@ function switchAccount() {
       </div>
 
       <p class="auth-eyebrow">Quiet focus, synced</p>
-      <h1>回到你的雨林自习室</h1>
+      <h1>回到你的自习室</h1>
       <p class="auth-lead">
         使用 Qoder 账号登录，打卡、计划、文档与专注记录会自动同步到云端。
       </p>
@@ -71,20 +73,27 @@ function switchAccount() {
   padding: 32px 20px 56px;
   color: #fff;
   background-color: #101814;
+  overflow: hidden;
 }
 
 .login-page {
-  background-image: url('/images/study-room/rain.webp');
-  background-position: center;
-  background-size: cover;
+  isolation: isolate;
+}
+
+.auth-wallpaper {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
 }
 
 .auth-backdrop {
   position: absolute;
+  z-index: 0;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 30%, rgb(0 0 0 / 0.18), transparent 55%),
-    linear-gradient(180deg, rgb(4 12 9 / 0.72) 0%, rgb(4 12 9 / 0.42) 45%, rgb(4 12 9 / 0.82) 100%);
+    radial-gradient(circle at 50% 30%, rgb(0 0 0 / 0.08), transparent 55%),
+    linear-gradient(180deg, rgb(4 12 9 / 0.26) 0%, rgb(4 12 9 / 0.14) 45%, rgb(4 12 9 / 0.38) 100%);
   pointer-events: none;
 }
 

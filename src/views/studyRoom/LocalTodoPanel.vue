@@ -27,6 +27,7 @@ const todos = ref<TodoItem[]>([]);
 const value = ref('');
 const loaded = ref(false);
 const today = ref(todayKey());
+const emit = defineEmits<{ hide: [] }>();
 
 function loadTodos(): TodoItem[] {
   const parsed = state.value.todos ?? [];
@@ -201,8 +202,19 @@ watch(
             <p>{{ total === 0 ? '从一件小事开始' : activeTodos.length > 0 ? `${activeTodos.length} 件等待完成` : '清单已经完成' }}</p>
           </div>
         </div>
-        <div class="todo-count">
-          <strong>{{ completedCount }}</strong><span>/ {{ total }}</span>
+        <div class="todo-header-actions">
+          <div class="todo-count">
+            <strong>{{ completedCount }}</strong><span>/ {{ total }}</span>
+          </div>
+          <button
+            type="button"
+            class="todo-hide-button"
+            aria-label="隐藏待办面板"
+            title="隐藏待办面板"
+            @click="emit('hide')"
+          >
+            <IconifyIcon icon="lucide:x" />
+          </button>
         </div>
       </div>
 
@@ -365,6 +377,38 @@ watch(
   align-items: baseline;
   gap: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+.todo-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.todo-hide-button {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: rgb(255 255 255 / 0.55);
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.todo-hide-button:hover {
+  border-color: color-mix(in srgb, var(--study-room-primary) 52%, transparent);
+  background: color-mix(in srgb, var(--study-room-primary) 14%, transparent);
+  color: #fff;
+}
+
+.todo-hide-button:focus-visible {
+  outline: 2px solid var(--study-room-primary);
+  outline-offset: 2px;
 }
 
 .todo-count strong {

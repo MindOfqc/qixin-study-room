@@ -6,6 +6,12 @@ import IconifyIcon from '#/components/IconifyIcon.vue';
 import { createAmbientEngine, type AmbientEngine } from './ambient-audio';
 import { focusRoundActive } from './focus-session-signal';
 import { getStudyRoomSceneCopy, type StudyRoomScene } from './study-room-scene';
+import {
+  SCENE_VIDEOS,
+  sceneVideoAudioActive,
+  setSceneVideoVolume,
+  unlockSceneVideoAudio,
+} from './scene-video-audio';
 
 const props = defineProps<{
   scene: StudyRoomScene;
@@ -25,16 +31,27 @@ let gestureCleanup: (() => void) | null = null;
 
 watch(volume, (v) => {
   volumeRef.value = v;
-  engine?.setVolume(v);
+  applyAudioLevels();
 });
+
+function applyAudioLevels() {
+  const videoIsAudible = Boolean(SCENE_VIDEOS[props.scene]) && sceneVideoAudioActive.value;
+  engine?.setVolume(videoIsAudible ? 0 : volumeRef.value);
+  setSceneVideoVolume(volumeRef.value);
+}
+
+watch(sceneVideoAudioActive, applyAudioLevels);
 
 onMounted(() => {
   engine = createAmbientEngine(props.scene, volumeRef.value);
+  applyAudioLevels();
 
   // 浏览器自动播放策略：必须先有用户手势才能起 AudioContext。
   // 首屏静默等待首次点击/按键，之后环境音自然接入。
   const unlock = () => {
+    unlockSceneVideoAudio();
     void engine?.resume();
+    applyAudioLevels();
     document.removeEventListener('pointerdown', unlock);
     document.removeEventListener('keydown', unlock);
   };
@@ -59,6 +76,7 @@ watch(
   () => props.scene,
   (next) => {
     void engine?.setPreset(next);
+    applyAudioLevels();
   },
 );
 
@@ -74,7 +92,7 @@ function onVisibility() {
       engine.setVolume(0);
     }
   } else {
-    engine?.setVolume(volumeRef.value);
+    applyAudioLevels();
   }
 }
 

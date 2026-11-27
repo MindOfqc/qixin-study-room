@@ -3,6 +3,7 @@ import { onMounted } from 'vue';
 
 import IconifyIcon from '#/components/IconifyIcon.vue';
 import { bootstrapSession, migrationNeeded, retryBootstrap } from '#/session/session-gate';
+import SceneArtwork from '#/views/studyRoom/SceneArtwork.vue';
 import {
   loginUrl,
   sessionError,
@@ -29,6 +30,7 @@ function retry() {
 
 <template>
   <div v-if="sessionStatus === 'loading'" class="auth-page session-status-page">
+    <SceneArtwork class="status-wallpaper" scene="rain" />
     <div class="session-status-card">
       <span class="status-spinner" aria-hidden="true" />
       <p class="status-eyebrow">Connecting</p>
@@ -43,6 +45,7 @@ function retry() {
     v-else-if="sessionStatus === 'forbidden'"
     class="auth-page session-status-page"
   >
+    <SceneArtwork class="status-wallpaper" scene="rain" />
     <div class="session-status-card">
       <span class="status-icon">
         <IconifyIcon icon="lucide:triangle-alert" />
@@ -66,6 +69,7 @@ function retry() {
     v-else-if="sessionStatus === 'error'"
     class="auth-page session-status-page"
   >
+    <SceneArtwork class="status-wallpaper" scene="rain" />
     <div class="session-status-card">
       <span class="status-icon">
         <IconifyIcon icon="lucide:triangle-alert" />
@@ -101,17 +105,32 @@ function retry() {
   padding: 32px 20px;
   color: #fff;
   background-color: #101814;
+  overflow: hidden;
 }
 
 .session-status-page {
-  background-image:
-    linear-gradient(180deg, rgb(4 12 9 / 0.78), rgb(4 12 9 / 0.9)),
-    url('/images/study-room/rain.webp');
-  background-position: center;
-  background-size: cover;
+  isolation: isolate;
+}
+
+.status-wallpaper {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+}
+
+.session-status-page::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(4 12 9 / 0.18), rgb(4 12 9 / 0.38));
+  content: '';
+  pointer-events: none;
 }
 
 .session-status-card {
+  position: relative;
+  z-index: 1;
   width: min(440px, 92vw);
   padding: 34px 30px 30px;
   border: 1px solid rgb(255 255 255 / 0.14);

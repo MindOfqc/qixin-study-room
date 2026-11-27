@@ -29,13 +29,13 @@ export interface StudyRoomSceneCopy {
 
 export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   rain: {
-    labelShort: '雨林',
-    labelLong: '雨林',
-    roomTitle: '雨林自习室',
+    labelShort: '雨站',
+    labelLong: '山站雨歇',
+    roomTitle: '雨站自习室',
     roomSlogan: '在雨声中沉浸，让每一段专注都有节奏。',
     primary: '#d7ef83',
     quotes: [
-      '雨林深处，专注是最温柔的光。',
+      '山站雨歇，专注是最温柔的光。',
       '雨落进书页的缝隙，时间便有了声音。',
       '每一滴雨，都在为坚持的你鼓掌。',
     ],
@@ -44,7 +44,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   snow: {
     labelShort: '雪日',
-    labelLong: '雪日',
+    labelLong: '雾凇栈道',
     roomTitle: '雪日自习室',
     roomSlogan: '在雪落中入定，让每一段专注都安静而坚定。',
     primary: '#d4e2f0',
@@ -58,7 +58,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   cloud: {
     labelShort: '暖云',
-    labelLong: '暖云',
+    labelLong: '云庭晴昼',
     roomTitle: '暖云自习室',
     roomSlogan: '在云影里舒展，让每一段专注都柔软而悠长。',
     primary: '#e0e0e0',
@@ -72,7 +72,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   starry: {
     labelShort: '星夜',
-    labelLong: '星夜',
+    labelLong: '星野夜行',
     roomTitle: '星夜自习室',
     roomSlogan: '在星河下静心，让每一段专注都有光。',
     primary: '#b9c6ff',
@@ -86,7 +86,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   coast: {
     labelShort: '海岸',
-    labelLong: '海岸',
+    labelLong: '雾岬潮汐',
     roomTitle: '海岸自习室',
     roomSlogan: '听潮起潮落，把注意力交给眼前这一页。',
     primary: '#8fe3d2',
@@ -100,7 +100,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   dawn: {
     labelShort: '晨光',
-    labelLong: '晨光',
+    labelLong: '云谷书屋',
     roomTitle: '晨光自习室',
     roomSlogan: '在第一束晨光里，慢慢进入状态。',
     primary: '#ffd39b',
@@ -114,7 +114,7 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
   },
   summer: {
     labelShort: '夏日',
-    labelLong: '夏日',
+    labelLong: '夏山水渠',
     roomTitle: '夏日自习室',
     roomSlogan: '在蝉鸣与光影里，把夏天写进书页。',
     primary: '#ffe08a',
@@ -127,10 +127,10 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
     soundLabel: '蝉鸣',
   },
   pool: {
-    labelShort: '池边',
-    labelLong: '池边',
-    roomTitle: '池边自习室',
-    roomSlogan: '水光摇晃，心也跟着安静下来。',
+    labelShort: '莲池',
+    labelLong: '荫下莲池',
+    roomTitle: '莲池自习室',
+    roomSlogan: '在莲池水声中，让心慢慢安静下来。',
     primary: '#7fe7e0',
     quotes: [
       '水面有波纹，心可以很平。',
@@ -138,11 +138,11 @@ export const STUDY_ROOM_SCENES: Record<StudyRoomScene, StudyRoomSceneCopy> = {
       '池边的风，会把杂念吹远。',
     ],
     secondary: '#4aa8e0',
-    soundLabel: '水光',
+    soundLabel: '水声',
   },
   wheat: {
     labelShort: '麦田',
-    labelLong: '麦田',
+    labelLong: '风车麦野',
     roomTitle: '麦田自习室',
     roomSlogan: '风吹麦浪，专注在金色里生长。',
     primary: '#f2c66d',

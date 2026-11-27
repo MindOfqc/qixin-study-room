@@ -17,6 +17,7 @@ const focusPresets = [25, 45, 60];
 const focusMinutes = ref(25);
 const breakMinutes = 5;
 const immersive = ref(false);
+const showTodos = ref(true);
 
 function enterImmersive() {
   if (typeof document !== 'undefined') {
@@ -67,7 +68,17 @@ function exitImmersive() {
         </div>
 
         <div class="focus-side-column">
-          <LocalTodoPanel />
+          <LocalTodoPanel v-if="showTodos" @hide="showTodos = false" />
+          <button
+            v-else
+            type="button"
+            class="todo-panel-show-btn"
+            aria-label="显示待办面板"
+            @click="showTodos = true"
+          >
+            <IconifyIcon icon="lucide:list-checks" />
+            显示待办
+          </button>
         </div>
       </div>
     </div>
@@ -115,6 +126,10 @@ function exitImmersive() {
   font-size: 30px;
   font-weight: 800;
   line-height: 1.25;
+}
+
+.focus-room-title {
+  transform: translate(-8px, -38px);
 }
 
 /* 「Deep focus」小标题：原先没有本地样式，继承了全局主题的深色文字
@@ -211,6 +226,37 @@ function exitImmersive() {
   justify-content: flex-end;
 }
 
+.todo-panel-show-btn {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--study-room-primary) 28%, transparent);
+  border-radius: 12px;
+  color: #fff;
+  background: color-mix(in srgb, #10251f 76%, transparent);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(16px);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.todo-panel-show-btn:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--study-room-primary) 64%, transparent);
+  background: color-mix(in srgb, #10251f 88%, transparent);
+}
+
+.todo-panel-show-btn:focus-visible {
+  outline: 2px solid var(--study-room-primary);
+  outline-offset: 3px;
+}
+
 @media (max-width: 900px) {
   .focus-room-grid {
     flex-direction: column;
@@ -220,6 +266,16 @@ function exitImmersive() {
   .focus-side-column {
     width: 100%;
     justify-content: center;
+  }
+
+  .todo-panel-show-btn {
+    align-self: center;
+  }
+}
+
+@media (max-width: 720px) {
+  .focus-room-title {
+    transform: translateY(-12px);
   }
 }
 </style>

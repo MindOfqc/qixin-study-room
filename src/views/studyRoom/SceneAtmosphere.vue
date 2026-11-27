@@ -2,6 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { getStudyRoomSceneCopy, type StudyRoomScene } from './study-room-scene';
+import {
+  SCENE_VIDEOS,
+  activeSceneVideo,
+  sceneVideoAudioUnlocked,
+  setActiveSceneVideo,
+  setSceneVideoPlaying,
+} from './scene-video-audio';
+import SceneArtwork from './SceneArtwork.vue';
 
 const props = defineProps<{
   scene: StudyRoomScene;
@@ -32,15 +40,15 @@ interface EffectConfig {
 }
 
 const EFFECTS: Record<StudyRoomScene, EffectConfig> = {
-  rain: { kind: 'rain', count: 56, color: 'secondary', alpha: 0.3 },
+  rain: { kind: 'rain', count: 0, color: 'secondary', alpha: 0.3 },
   snow: { kind: 'snow', count: 58, color: '#ffffff', alpha: 0.6 },
   cloud: { kind: 'mist', count: 10, color: '#ffffff', alpha: 0.07 },
   starry: { kind: 'star', count: 56, color: '#ffffff', alpha: 0.8 },
   coast: { kind: 'sparkle', count: 40, color: 'secondary', alpha: 0.46 },
   dawn: { kind: 'pollen', count: 32, color: 'primary', alpha: 0.4 },
-  summer: { kind: 'pollen', count: 34, color: 'primary', alpha: 0.42 },
-  pool: { kind: 'sparkle', count: 40, color: 'secondary', alpha: 0.5 },
-  wheat: { kind: 'pollen', count: 34, color: 'primary', alpha: 0.44 },
+  summer: { kind: 'pollen', count: 18, color: 'primary', alpha: 0.3 },
+  pool: { kind: 'sparkle', count: 12, color: 'secondary', alpha: 0.3 },
+  wheat: { kind: 'pollen', count: 18, color: 'primary', alpha: 0.3 },
 };
 
 /** 远景粒子压暗压小，近景更亮更大，形成景深。 */
@@ -49,9 +57,13 @@ const LAYER_ALPHA = [0.5, 1, 1.1];
 const LAYER_SPEED = [0.6, 1, 1.35];
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const bgStyle = computed(() => ({
-  backgroundImage: `url('/images/study-room/${props.scene}.webp')`,
-}));
+const videoRef = ref<HTMLVideoElement | null>(null);
+const videoReady = ref(false);
+const motionEnabled = ref(false);
+const sceneVideo = computed(() => {
+  const filename = SCENE_VIDEOS[props.scene];
+  return filename ? `${import.meta.env.BASE_URL}videos/study-room/${filename}` : '';
+});
 
 let ctx: CanvasRenderingContext2D | null = null;
 let particles: Particle[] = [];
@@ -266,8 +278,8 @@ function draw(now: number, dt: number): void {
       const twinkle =
         particle.alpha *
         (0.55 +
-          0.3 * Math.sin(seconds * 1.4 + particle.phase) +
-          0.15 * Math.sin(seconds * 3.7 + particle.phase * 1.7));
+          0.3 * Math.sin(seconds * 0.22 + particle.phase) +
+          0.15 * Math.sin(seconds * 0.53 + particle.phase * 1.7));
       ctx.beginPath();
       ctx.fillStyle = paint(particleColor, Math.max(0.05, twinkle));
       ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
@@ -285,7 +297,7 @@ function draw(now: number, dt: number): void {
       if (particle.y < -8) particle.y = height + 8;
       if (particle.y > height + 8) particle.y = -8;
       const shimmer =
-        particle.alpha * (0.75 + 0.25 * Math.sin(seconds * 1.9 + particle.phase));
+        particle.alpha * (0.82 + 0.18 * Math.sin(seconds * 0.38 + particle.phase));
       ctx.beginPath();
       ctx.fillStyle = paint(particleColor, shimmer);
       ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
@@ -300,9 +312,9 @@ function draw(now: number, dt: number): void {
       if (particle.y < -8) particle.y = height + 8;
       const twinkle =
         particle.alpha *
-        (0.35 +
-          0.4 * Math.sin(seconds * 2.1 + particle.phase) +
-          0.25 * Math.sin(seconds * 5.3 + particle.phase * 2.2));
+        (0.55 +
+          0.28 * Math.sin(seconds * 0.42 + particle.phase) +
+          0.17 * Math.sin(seconds * 0.77 + particle.phase * 2.2));
       ctx.beginPath();
       ctx.fillStyle = paint(particleColor, Math.max(0.04, twinkle));
       ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
@@ -343,7 +355,7 @@ function tick(now: number): void {
 }
 
 function start(): void {
-  if (running || reducedMotion) return;
+  if (running || reducedMotion || videoReady.value || document.hidden || particles.length === 0) return;
   running = true;
   last = performance.now();
   frame = requestAnimationFrame(tick);
@@ -355,14 +367,47 @@ function stop(): void {
   frame = 0;
 }
 
+function handleVideoPlaying(event: Event): void {
+  if (event.target !== videoRef.value) return;
+  videoReady.value = true;
+  setSceneVideoPlaying(true);
+  stop();
+}
+
+function handleVideoWaiting(event: Event): void {
+  if (event.target !== videoRef.value) return;
+  // Keep the last decoded video frame visible while the browser waits for data.
+  // Keep the current audio selection too, so brief buffering doesn't switch sounds.
+  if (!videoReady.value) setSceneVideoPlaying(false);
+}
+
+function handleVideoError(event?: Event): void {
+  if (event && event.target !== videoRef.value) return;
+  videoReady.value = false;
+  setSceneVideoPlaying(false);
+  start();
+}
+
+function handleVideoPaused(event: Event): void {
+  if (event.target !== videoRef.value) return;
+  setSceneVideoPlaying(false);
+}
+
 function handleVisibility(): void {
-  if (document.hidden) stop();
-  else start();
+  if (document.hidden) {
+    stop();
+    videoRef.value?.pause();
+  } else {
+    start();
+    void videoRef.value?.play().catch(handleVideoError);
+  }
 }
 
 function handleMotionPreference(): void {
   reducedMotion = motionQuery?.matches ?? false;
+  motionEnabled.value = !reducedMotion;
   if (reducedMotion) {
+    videoReady.value = false;
     stop();
     if (ctx) ctx.clearRect(0, 0, width, height);
   } else {
@@ -373,13 +418,19 @@ function handleMotionPreference(): void {
 watch(
   () => props.scene,
   () => {
+    activeSceneVideo.value?.pause();
+    setSceneVideoPlaying(false);
+    videoReady.value = false;
     initParticles();
+    if (particles.length === 0) stop();
+    else start();
   },
 );
 
 onMounted(() => {
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   reducedMotion = motionQuery.matches;
+  motionEnabled.value = !reducedMotion;
   resize();
   if (canvasRef.value?.parentElement) {
     resizeObserver = new ResizeObserver(() => resize());
@@ -390,8 +441,14 @@ onMounted(() => {
   start();
 });
 
+watch(videoRef, (element) => {
+  setActiveSceneVideo(element);
+});
+
 onBeforeUnmount(() => {
   stop();
+  videoRef.value?.pause();
+  setActiveSceneVideo(null);
   resizeObserver?.disconnect();
   resizeObserver = null;
   motionQuery?.removeEventListener('change', handleMotionPreference);
@@ -402,10 +459,30 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="scene-atmosphere" :data-scene="scene" aria-hidden="true">
-    <div class="scene-bg" :style="bgStyle" />
+    <Transition name="scene-wallpaper">
+      <div :key="scene" class="scene-bg">
+        <SceneArtwork class="scene-backdrop" :scene="scene" />
+        <video
+          v-if="sceneVideo && motionEnabled"
+          ref="videoRef"
+          class="scene-video"
+          :class="{ 'is-playing': videoReady }"
+          :src="sceneVideo"
+          autoplay
+          :muted="!sceneVideoAudioUnlocked"
+          loop
+          playsinline
+          preload="auto"
+          @playing="handleVideoPlaying"
+          @waiting="handleVideoWaiting"
+          @pause="handleVideoPaused"
+          @error="handleVideoError"
+        />
+      </div>
+    </Transition>
     <div class="scene-tint" />
     <div class="scene-glow" />
-    <canvas ref="canvasRef" class="scene-particles" />
+    <canvas v-show="!videoReady" ref="canvasRef" class="scene-particles" />
   </div>
 </template>
 
@@ -426,34 +503,54 @@ onBeforeUnmount(() => {
   inset: 0;
 }
 
-/* 只保留一层很慢的推拉，幅度压到最小，避免整屏位移引起眩晕 */
 .scene-bg {
-  inset: -6%;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  animation: scene-drift 72s ease-in-out infinite alternate;
-  transform: translateZ(0);
-  will-change: transform;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scene-backdrop,
+.scene-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-video {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.scene-video.is-playing {
+  opacity: 1;
+}
+
+.scene-wallpaper-enter-active,
+.scene-wallpaper-leave-active {
+  transition: opacity 1.1s ease;
+}
+
+.scene-wallpaper-enter-from,
+.scene-wallpaper-leave-to {
+  opacity: 0;
 }
 
 .scene-tint {
-  background: linear-gradient(
-    180deg,
-    color-mix(
-        in srgb,
-        var(--study-room-secondary, #5ab8b0) 22%,
-        rgb(0 0 0 / 0.6)
-      )
-      0%,
-    rgb(0 0 0 / 0.34) 42%,
-    color-mix(
-        in srgb,
-        var(--study-room-primary, #d7ef83) 16%,
-        rgb(0 0 0 / 0.65)
-      )
-      100%
-  );
+  background:
+    radial-gradient(
+      ellipse at 50% 52%,
+      rgb(4 12 19 / 0.3) 0%,
+      rgb(4 12 19 / 0.12) 36%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(5 13 20 / 0.12) 0%,
+      rgb(5 13 20 / 0.2) 44%,
+      rgb(5 13 20 / 0.38) 100%
+    );
 }
 
 .scene-glow {
@@ -469,6 +566,13 @@ onBeforeUnmount(() => {
       transparent 52%
     );
   opacity: 0.85;
+  animation: scene-glow-drift 44s ease-in-out infinite alternate;
+}
+
+.scene-atmosphere[data-scene='pool'] .scene-glow,
+.scene-atmosphere[data-scene='rain'] .scene-glow {
+  opacity: 0;
+  animation: none;
 }
 
 .scene-particles {
@@ -476,56 +580,21 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.scene-atmosphere[data-scene='rain'] .scene-bg {
-  animation-duration: 64s;
-}
-
-.scene-atmosphere[data-scene='snow'] .scene-bg {
-  animation-duration: 80s;
-}
-
-.scene-atmosphere[data-scene='cloud'] .scene-bg {
-  animation-duration: 96s;
-}
-
-.scene-atmosphere[data-scene='starry'] .scene-bg {
-  animation-duration: 104s;
-}
-
-.scene-atmosphere[data-scene='coast'] .scene-bg {
-  animation-duration: 72s;
-}
-
-.scene-atmosphere[data-scene='dawn'] .scene-bg {
-  animation-duration: 88s;
-}
-
-.scene-atmosphere[data-scene='summer'] .scene-bg {
-  animation-duration: 68s;
-}
-
-.scene-atmosphere[data-scene='pool'] .scene-bg {
-  animation-duration: 72s;
-}
-
-.scene-atmosphere[data-scene='wheat'] .scene-bg {
-  animation-duration: 78s;
-}
-
-@keyframes scene-drift {
+@keyframes scene-glow-drift {
   from {
-    transform: scale(1.02) translate3d(-0.3%, -0.2%, 0);
+    background-position: 0 0, 100% 100%;
+    opacity: 0.65;
   }
 
   to {
-    transform: scale(1.05) translate3d(0.3%, 0.2%, 0);
+    background-position: 2% 1%, 98% 99%;
+    opacity: 0.95;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-bg {
+  .scene-glow {
     animation: none;
-    transform: none;
   }
 }
 </style>

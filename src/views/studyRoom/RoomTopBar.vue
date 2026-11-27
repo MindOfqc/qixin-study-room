@@ -18,6 +18,7 @@ import { account } from '#/session/session-state';
 import AmbientSound from './AmbientSound.vue';
 import ChatRoom from './ChatRoom.vue';
 import ReminderSettings from './ReminderSettings.vue';
+import SceneArtwork from './SceneArtwork.vue';
 import type { StudyRoomScene } from './study-room-scene';
 import { STUDY_ROOM_SCENES } from './study-room-scene';
 import { retrySync, useStudyRoomState, type SyncStatus } from './study-room-state-store';
@@ -245,7 +246,7 @@ onBeforeUnmount(() => {
         :class="{ active: activeTab === item.key }"
         @click="emit('switch-tab', item.key)"
       >
-        <PixelIcon :name="item.icon" class="nav-item-icon" />
+        <PixelIcon :name="item.icon" :size="18" class="nav-item-icon" />
         {{ item.label }}
       </button>
     </nav>
@@ -266,7 +267,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="scene-menu-eyebrow">ATMOSPHERE</p>
           <h2>选择背景</h2>
-          <p>换一处风景，换一种进入专注的方式。</p>
+          <p>选择一处风景，让心慢慢安静下来。</p>
         </div>
         <button
           type="button"
@@ -288,11 +289,10 @@ onBeforeUnmount(() => {
           :aria-pressed="scene === option.value"
           @click="selectScene(option.value)"
         >
-          <span
+          <SceneArtwork
             class="scene-card-image"
-            :style="{
-              backgroundImage: `url('/images/study-room/thumbs/${option.value}.webp')`,
-            }"
+            :scene="option.value"
+            :animated="false"
           />
           <span class="scene-card-shade" />
           <span class="scene-card-copy">
@@ -809,10 +809,10 @@ onBeforeUnmount(() => {
 }
 
 .nav-item-icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  opacity: 0.78;
+  opacity: 0.92;
   transition: opacity 0.18s ease;
 }
 
@@ -980,8 +980,9 @@ onBeforeUnmount(() => {
 }
 
 .scene-card-image {
-  background-position: center;
-  background-size: cover;
+  display: block;
+  width: 100%;
+  height: 100%;
   filter: brightness(0.82) saturate(0.92);
   transform: scale(1.02);
   transition: transform 0.3s ease;
