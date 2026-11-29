@@ -11,9 +11,13 @@ const props = withDefaults(defineProps<{
 }>(), { animated: true });
 
 const imageSrc = computed(() => {
+  const baseUrl = import.meta.env.BASE_URL;
+  if (!props.animated) {
+    return `${baseUrl}images/study-room/thumbs/${props.scene}.webp`;
+  }
+
   const imageSet = OPTIMIZED_SCENES.has(props.scene) ? 'optimized' : 'original';
-  const sizeFolder = props.animated ? '' : 'thumbs/';
-  return `${import.meta.env.BASE_URL}images/study-room/${imageSet}/${sizeFolder}${props.scene}.webp`;
+  return `${baseUrl}images/study-room/${imageSet}/${props.scene}.webp`;
 });
 </script>
 
@@ -21,7 +25,7 @@ const imageSrc = computed(() => {
   <img
     class="scene-artwork"
     :src="imageSrc"
-    :loading="animated ? 'eager' : 'lazy'"
+    loading="eager"
     alt=""
     aria-hidden="true"
     decoding="async"

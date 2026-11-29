@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="scene-menu-eyebrow">ATMOSPHERE</p>
           <h2>选择背景</h2>
-          <p>选择一处风景，让心慢慢安静下来。</p>
+          <p>换一处风景，换一种进入专注的方式。</p>
         </div>
         <button
           type="button"
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
           />
           <span class="scene-card-shade" />
           <span class="scene-card-copy">
-            <strong>{{ option.copy.labelLong }}</strong>
+            <strong>{{ option.copy.labelShort }}</strong>
             <small>{{ option.copy.roomSlogan }} · {{ option.copy.soundLabel }}</small>
           </span>
           <span
