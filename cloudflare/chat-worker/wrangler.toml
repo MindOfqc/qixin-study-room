@@ -15,3 +15,8 @@ binding = "DB"
 database_name = "qingyan-chat"
 database_id = "b48916d5-c4de-4417-b8c6-31841d1ef61a"
 migrations_dir = "migrations"
+
+[assets]
+directory = "./site-assets"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/functions/*"]

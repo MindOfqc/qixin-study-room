@@ -17,6 +17,18 @@ export interface StudyRoomDoc {
   title: string;
   content: string;
   updatedAt: string;
+  readingProgress?: number;
+  readingNote?: string;
+  /** 图片 Markdown 源地址到压缩 data URL 的关联，旧文档可省略。 */
+  imageAssets?: Record<string, string>;
+}
+
+export interface StudyRoomCalendarEvent {
+  id: string;
+  date: string;
+  title: string;
+  note: string;
+  reminderDays: number;
 }
 
 export interface StudyRoomTodo {
@@ -41,4 +53,5 @@ export interface StudyRoomState {
   docs: StudyRoomDoc[];
   todos: StudyRoomTodo[];
   focus_sessions: StudyRoomFocusSession[];
+  calendar_events?: StudyRoomCalendarEvent[];
 }

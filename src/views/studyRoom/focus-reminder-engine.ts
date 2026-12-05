@@ -1,12 +1,4 @@
-/**
- * 专注结束提醒引擎。
- *
- * 为什么用「音频时钟」排程，而不是靠 setTimeout：
- * 标签页被切到后台时，Chrome 会把主线程的定时器降频（隐藏 5 分钟后甚至降到
- * 每分钟一次），靠定时器触发的提醒会迟到甚至像"没响"。但音频线程独立于
- * 主线程节流，AudioContext.currentTime 始终按真实时间推进，所以把声音和
- * 回调直接排到音频时间轴上，隐藏标签页里也能准点响。
- */
+/** 专注结束提醒引擎。提示音和语音共用受页面可见性控制的输出。 */
 
 import type { FocusReminderPrefs, ReminderSound } from './focus-reminder-prefs';
 import { readVoiceAudio, saveVoiceAudio } from './focus-voice-store';
@@ -22,6 +14,7 @@ export interface ReminderHooks {
 }
 
 let ctx: AudioContext | null = null;
+let output: GainNode | null = null;
 let armedSources: AudioScheduledSourceNode[] = [];
 let armed = false;
 let storageBound = false;
@@ -44,11 +37,19 @@ function ensureContext(): AudioContext | null {
     if (!Ctor) return null;
     try {
       ctx = new Ctor();
+      output = ctx.createGain();
+      output.gain.value = document.hidden ? 0 : 1;
+      output.connect(ctx.destination);
     } catch {
       return null;
     }
   }
   return ctx;
+}
+
+function syncReminderOutput() {
+  if (output) output.gain.value = document.hidden ? 0 : 1;
+  if (document.hidden) getSynth()?.cancel();
 }
 
 /** 首次用户手势时调用，解锁音频（自动播放策略要求）。 */
@@ -58,47 +59,6 @@ export function unlockReminderAudio() {
   if (context.state === 'suspended') {
     void context.resume().catch(() => {});
   }
-}
-
-/**
- * 听不见的保活音：21Hz、增益 0.002，人耳和大多数扬声器都感知不到，
- * 但足以让浏览器认为这个标签页"正在发声"，从而不去冻结它。
- * 冻结会停掉音频时钟，排在时间轴上的结束提醒就永远不会响。
- * 与环境音音量滑块无关——拉到 0 也不影响它。
- */
-let keepAlive: { osc: OscillatorNode; gain: GainNode } | null = null;
-
-function startKeepAlive(context: AudioContext) {
-  if (keepAlive) return;
-  try {
-    const osc = context.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = 21;
-    const gain = context.createGain();
-    gain.gain.value = 0.002;
-    osc.connect(gain);
-    gain.connect(context.destination);
-    osc.start();
-    keepAlive = { osc, gain };
-  } catch {
-    keepAlive = null;
-  }
-}
-
-function stopKeepAlive() {
-  if (!keepAlive) return;
-  try {
-    keepAlive.osc.stop();
-  } catch {
-    // 已停止。
-  }
-  try {
-    keepAlive.osc.disconnect();
-    keepAlive.gain.disconnect();
-  } catch {
-    // 已断开。
-  }
-  keepAlive = null;
 }
 
 function trackSource(source: AudioScheduledSourceNode) {
@@ -126,7 +86,6 @@ export function cancelReminder() {
   for (const source of armedSources) stopSource(source);
   armedSources = [];
   armed = false;
-  stopKeepAlive();
 }
 
 /** 本轮是否已经排过程序。 */
@@ -166,7 +125,7 @@ function scheduleStrike(context: AudioContext, when: number, strike: Strike) {
   gain.gain.setValueAtTime(0.0001, when);
   gain.gain.exponentialRampToValueAtTime(strike.peak, when + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, when + strike.duration);
-  gain.connect(context.destination);
+  if (output) gain.connect(output);
 
   const fundamental = context.createOscillator();
   fundamental.type = 'sine';
@@ -224,7 +183,6 @@ export function armReminder(
   const context = ensureContext();
   if (!context) return;
   armed = true;
-  startKeepAlive(context);
 
   let scheduled = false;
   const schedule = () => {
@@ -251,10 +209,11 @@ export function armReminder(
 
 /** 立即响一次提示音（试听 / 兜底补响）。 */
 export function playReminderNow(sound: ReminderSound) {
-  if (sound === 'none') return;
+  if (sound === 'none' || document.hidden) return;
   const context = ensureContext();
   if (!context) return;
   runWhenRunning(context, () => {
+    if (document.hidden) return;
     const base = context.currentTime + 0.02;
     for (const strike of patternFor(sound)) {
       scheduleStrike(context, base + strike.offset, strike);
@@ -421,6 +380,7 @@ async function downloadVoice(
 
 /** 播放已缓存的云端音色；没有缓存时返回 false 交给调用方回退。 */
 export function playCloudVoice(text: string, prefs: FocusReminderPrefs): boolean {
+  if (document.hidden) return false;
   const content = text.trim();
   if (!CLOUD_TTS_URL || !content) return false;
   const context = ensureContext();
@@ -429,12 +389,13 @@ export function playCloudVoice(text: string, prefs: FocusReminderPrefs): boolean
   // 音频上下文可能还没被手势解锁：直接 start 会排进一条不前进的时间轴，
   // 表现为「返回了 true 却一点声音都没有」。等它真跑起来再播。
   runWhenRunning(context, () => {
+    if (document.hidden) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     const gain = context.createGain();
     gain.gain.value = Math.min(1, Math.max(0, prefs.volume));
     source.connect(gain);
-    gain.connect(context.destination);
+    if (output) gain.connect(output);
     source.start(context.currentTime + 0.02);
   });
   return true;
@@ -470,6 +431,7 @@ export function sortReminderVoices(voices: SpeechSynthesisVoice[]) {
 
 /** 用 TTS 播报文字。返回是否成功交给浏览器语音合成。 */
 export function speakReminder(text: string, prefs: FocusReminderPrefs): boolean {
+  if (typeof document === 'undefined' || document.hidden) return false;
   const synth = getSynth();
   const content = text.trim();
   if (!synth || !content) return false;
@@ -520,6 +482,7 @@ export function showReminderNotification(title: string, body: string): boolean {
     const notification = new Notification(title, {
       body,
       tag: 'qingyan-focus-reminder',
+      silent: true,
       icon: '/favicon-island-32.png',
     });
     notification.onclick = () => {
@@ -571,4 +534,8 @@ function bindStorageListener() {
 
 export function initReminderEngine() {
   bindStorageListener();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', syncReminderOutput);
+    syncReminderOutput();
+  }
 }

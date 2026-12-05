@@ -11,12 +11,13 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "chat:dev": "wrangler dev --config cloudflare/chat-worker/wrangler.toml --local --port 8787",
+    "chat:dev": "npm run chat:assets && wrangler dev --config cloudflare/chat-worker/wrangler.toml --local --port 8787",
     "chat:login": "wrangler login",
     "chat:db:create": "wrangler d1 create qingyan-chat",
     "chat:db:migrate:local": "wrangler d1 migrations apply qingyan-chat --local --config cloudflare/chat-worker/wrangler.toml",
     "chat:db:migrate": "wrangler d1 migrations apply qingyan-chat --remote --config cloudflare/chat-worker/wrangler.toml",
-    "chat:deploy": "wrangler deploy --config cloudflare/chat-worker/wrangler.toml"
+    "chat:assets": "node cloudflare/chat-worker/stage-assets.mjs",
+    "chat:deploy": "npm run chat:assets && wrangler deploy --config cloudflare/chat-worker/wrangler.toml"
   },
   "dependencies": {
     "echarts": "^6.1.0",

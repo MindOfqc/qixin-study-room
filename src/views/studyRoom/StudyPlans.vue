@@ -125,7 +125,7 @@ watch(
 
 <template>
   <div class="study-room-extension">
-    <div class="sr-ext-header">
+    <div class="sr-ext-header plan-header">
       <div class="header-copy">
         <p class="eyebrow">Learning map</p>
         <h1>计划</h1>
@@ -260,6 +260,7 @@ watch(
 </template>
 
 <style scoped>
+.plan-header > .sr-btn { flex-shrink: 0; white-space: nowrap; }
 .header-copy {
   min-width: 0;
 }

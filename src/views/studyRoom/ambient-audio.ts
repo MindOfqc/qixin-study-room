@@ -944,9 +944,9 @@ const BUILDERS: Record<AmbientPreset, (ctx: AudioContext, out: GainNode) => Laye
 export interface AmbientEngine {
   setPreset: (preset: AmbientPreset) => void;
   setVolume: (value: number) => void;
+  setMuted: (muted: boolean) => void;
   resume: () => Promise<void>;
   dispose: () => void;
-  isRunning: () => boolean;
 }
 
 /**
@@ -959,6 +959,7 @@ export function createAmbientEngine(initialPreset: AmbientPreset, volume: number
   let layer: LayerHandle | null = null;
   let preset: AmbientPreset = initialPreset;
   let currentVolume = volume;
+  let muted = false;
   let running = false;
 
   function ensureContext(): AudioContext | null {
@@ -970,7 +971,7 @@ export function createAmbientEngine(initialPreset: AmbientPreset, volume: number
       if (!Ctor) return null;
       ctx = new Ctor();
       master = ctx.createGain();
-      master.gain.value = currentVolume;
+      master.gain.value = muted ? 0 : currentVolume;
       master.connect(ctx.destination);
     }
     return ctx;
@@ -1007,9 +1008,16 @@ export function createAmbientEngine(initialPreset: AmbientPreset, volume: number
     },
     setVolume(value) {
       currentVolume = Math.max(0, Math.min(1, value));
-      if (master && ctx) {
+      if (master && ctx && !muted) {
         master.gain.setTargetAtTime(currentVolume, ctx.currentTime, 0.05);
       }
+    },
+    setMuted(next) {
+      if (muted === next) return;
+      muted = next;
+      if (!master || !ctx) return;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(muted ? 0 : currentVolume, ctx.currentTime);
     },
     async resume() {
       const context = ensureContext();
@@ -1030,9 +1038,6 @@ export function createAmbientEngine(initialPreset: AmbientPreset, volume: number
         ctx = null;
         master = null;
       }
-    },
-    isRunning() {
-      return running && !!ctx && ctx.state === 'running';
     },
   };
 }

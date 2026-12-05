@@ -13,6 +13,7 @@ const STATE_LIMITS = {
   docs: 500,
   todos: 2000,
   focus_sessions: 20000,
+  calendar_events: 500,
 };
 const CHAT_DEFAULT_LIMIT = 100;
 const CHAT_MAX_LIMIT = 200;
@@ -110,7 +111,23 @@ function validDoc(value) {
     title: value.title,
     content: value.content,
     updatedAt: value.updatedAt,
+    ...(Number.isInteger(value.readingProgress) && value.readingProgress >= 0 &&
+      value.readingProgress <= 100 ? { readingProgress: value.readingProgress } : {}),
+    ...(typeof value.readingNote === 'string' ? { readingNote: value.readingNote.slice(0, 5000) } : {}),
   };
+}
+
+function validCalendarEvent(value) {
+  if (!isRecord(value) || typeof value.date !== 'string' || !ISO_DATE.test(value.date)) return null;
+  const date = new Date(`${value.date}T00:00:00Z`);
+  if (
+    !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value.date ||
+    typeof value.id !== 'string' || !value.id || value.id.length > 100 ||
+    typeof value.title !== 'string' || !value.title.trim() || value.title.length > 80 ||
+    typeof value.note !== 'string' || value.note.length > 500 ||
+    !Number.isInteger(value.reminderDays) || value.reminderDays < 0 || value.reminderDays > 30
+  ) return null;
+  return { id: value.id, date: value.date, title: value.title, note: value.note, reminderDays: value.reminderDays };
 }
 
 function validTodo(value) {
@@ -155,6 +172,7 @@ const STATE_ITEM_VALIDATORS = {
   docs: validDoc,
   todos: validTodo,
   focus_sessions: validFocusSession,
+  calendar_events: validCalendarEvent,
 };
 
 function validState(value) {
@@ -162,6 +180,7 @@ function validState(value) {
   const state = {};
   for (const [key, limit] of Object.entries(STATE_LIMITS)) {
     const list = value[key];
+    if (key === 'calendar_events' && list === undefined) continue;
     if (!Array.isArray(list) || list.length > limit) return null;
     const items = [];
     for (const item of list) {

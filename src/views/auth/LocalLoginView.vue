@@ -7,7 +7,8 @@ import {
   CloudError,
   type EmailCodePurpose,
 } from '#/api/study-cloud';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Eye, EyeOff } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import BrandMark from '#/components/BrandMark.vue';
 import {
@@ -29,12 +30,18 @@ import {
 type AuthMode = 'login' | 'register' | 'reset' | 'bind';
 
 const cloud = cloudEnabled();
-const mode = ref<AuthMode>(hasLocalAccounts.value ? 'login' : 'register');
+const mode = ref<AuthMode>(cloud || hasLocalAccounts.value ? 'login' : 'register');
 const username = ref('');
 const email = ref('');
 const code = ref('');
 const password = ref('');
 const confirmPassword = ref('');
+const showPassword = ref(false);
+const showConfirmation = ref(false);
+watch(mode, () => {
+  showPassword.value = false;
+  showConfirmation.value = false;
+});
 const error = ref('');
 const notice = ref('');
 const busy = ref(false);
@@ -392,8 +399,8 @@ async function submit(): Promise<void> {
           <small class="local-login-hint">验证码会发送到你的 QQ 邮箱，10 分钟内有效</small>
         </div>
 
-        <label class="local-login-field">
-          <span>
+        <div class="local-login-field">
+          <label for="local-password">
             {{
               mode === 'reset'
                 ? '新密码'
@@ -401,41 +408,69 @@ async function submit(): Promise<void> {
                   ? '当前密码'
                   : '密码'
             }}
-          </span>
-          <input
-            v-model="password"
-            type="password"
-            name="password"
-            :autocomplete="
-              mode === 'login' || mode === 'bind' ? 'current-password' : 'new-password'
-            "
-            maxlength="128"
-            :placeholder="
-              mode === 'login'
-                ? '输入密码'
-                : mode === 'bind'
-                  ? '输入当前密码'
-                  : '至少 8 位，含字母和数字'
-            "
-            :disabled="busy"
-          />
-        </label>
+          </label>
+          <div class="password-input">
+            <input
+              id="local-password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              name="password"
+              :autocomplete="
+                mode === 'login' || mode === 'bind' ? 'current-password' : 'new-password'
+              "
+              maxlength="128"
+              :placeholder="
+                mode === 'login'
+                  ? '输入密码'
+                  : mode === 'bind'
+                    ? '输入当前密码'
+                    : '至少 8 位，含字母和数字'
+              "
+              :disabled="busy"
+            />
+            <button
+              type="button"
+              aria-controls="local-password"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :title="showPassword ? '隐藏密码' : '显示密码'"
+              :disabled="busy"
+              @click="showPassword = !showPassword"
+            >
+              <EyeOff v-if="showPassword" :size="19" aria-hidden="true" />
+              <Eye v-else :size="19" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
-        <label
+        <div
           v-if="mode === 'register' || mode === 'reset'"
           class="local-login-field"
         >
-          <span>确认密码</span>
-          <input
-            v-model="confirmPassword"
-            type="password"
-            name="confirm-password"
-            autocomplete="new-password"
-            maxlength="128"
-            placeholder="再输入一次密码"
-            :disabled="busy"
-          />
-        </label>
+          <label for="local-confirm-password">确认密码</label>
+          <div class="password-input">
+            <input
+              id="local-confirm-password"
+              v-model="confirmPassword"
+              :type="showConfirmation ? 'text' : 'password'"
+              name="confirm-password"
+              autocomplete="new-password"
+              maxlength="128"
+              placeholder="再输入一次密码"
+              :disabled="busy"
+            />
+            <button
+              type="button"
+              aria-controls="local-confirm-password"
+              :aria-label="showConfirmation ? '隐藏确认密码' : '显示确认密码'"
+              :title="showConfirmation ? '隐藏确认密码' : '显示确认密码'"
+              :disabled="busy"
+              @click="showConfirmation = !showConfirmation"
+            >
+              <EyeOff v-if="showConfirmation" :size="19" aria-hidden="true" />
+              <Eye v-else :size="19" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
         <p v-if="notice" class="local-login-notice" role="status">{{ notice }}</p>
         <p v-if="error" class="local-login-error" role="alert">{{ error }}</p>
@@ -599,7 +634,8 @@ async function submit(): Promise<void> {
   gap: 6px;
 }
 
-.local-login-field > span {
+.local-login-field > span,
+.local-login-field > label {
   color: rgb(255 255 255 / 0.62);
   font-size: 11px;
   font-weight: 600;
@@ -619,6 +655,36 @@ async function submit(): Promise<void> {
   transition:
     border-color 0.18s ease,
     box-shadow 0.18s ease;
+}
+
+.password-input {
+  position: relative;
+}
+
+.password-input input {
+  padding-inline-end: 50px;
+}
+
+.password-input input::-ms-reveal {
+  display: none;
+}
+
+.password-input button {
+  position: absolute;
+  inset: 0 3px 0 auto;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: rgb(255 255 255 / 0.75);
+  background: transparent;
+  cursor: pointer;
+}
+
+.password-input button:hover,
+.password-input button:focus-visible {
+  color: var(--study-room-primary);
 }
 
 .local-login-field input::placeholder {

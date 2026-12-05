@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue';
 
 import { ElButton, ElDialog, ElInput, ElMessage } from 'element-plus';
+import { Bell, Download, Pencil, Upload } from 'lucide-vue-next';
 
 import defaultAvatarImg from '#/assets/defaultUserAvatar.png';
 import IconifyIcon from '#/components/IconifyIcon.vue';
@@ -29,6 +30,8 @@ import {
 } from './study-room-store';
 
 const YEAR_GOAL = 365;
+const props = defineProps<{ today: string; calendarReminderText: string }>();
+const emit = defineEmits<{ 'open-calendar': [] }>();
 
 const { state, syncStatus, error: syncError } = useStudyRoomState();
 const { profile } = useLocalUser();
@@ -205,11 +208,9 @@ const focusMinutesByDay = computed(() => {
   return map;
 });
 
-const WEEKDAY_CN = ['日', '一', '二', '三', '四', '五', '六'];
-
 interface FocusDayBar {
   key: string;
-  weekday: string;
+  dateLabel: string;
   isToday: boolean;
   minutes: number;
 }
@@ -221,13 +222,13 @@ interface FocusDayBar {
  */
 const last7DaysFocusBars = computed<FocusDayBar[]>(() => {
   const bars: FocusDayBar[] = [];
-  const now = new Date();
+  const now = new Date(`${props.today}T12:00:00`);
   for (let i = 6; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
     const key = dateKeyOf(d);
     bars.push({
       key,
-      weekday: WEEKDAY_CN[d.getDay()]!,
+      dateLabel: `${d.getMonth() + 1}/${d.getDate()}`,
       isToday: i === 0,
       minutes: focusMinutesByDay.value.get(key) ?? 0,
     });
@@ -235,28 +236,25 @@ const last7DaysFocusBars = computed<FocusDayBar[]>(() => {
   return bars;
 });
 
-/** 柱状图刻度基准：至少按 25 分钟算，这样一个番茄就能占满一柱。 */
-const maxFocusDayMinutes = computed(() =>
-  Math.max(25, ...last7DaysFocusBars.value.map((d) => d.minutes)),
-);
+const chartMidpoint = computed(() => {
+  const peak = Math.max(0, ...last7DaysFocusBars.value.map((day) => day.minutes));
+  const interval = peak > 120 ? 30 : 15;
+  return Math.max(interval, Math.ceil(peak / (interval * 2)) * interval);
+});
 
 function focusBarHeight(minutes: number): string {
-  if (minutes <= 0) return '3px';
-  const pct = Math.min(100, Math.max(6, Math.round((minutes / maxFocusDayMinutes.value) * 100)));
-  return `${pct}%`;
+  return `${Math.max(0, minutes) / (chartMidpoint.value * 2) * 100}%`;
 }
-
-const todayFocusMinutes = computed(() => focusMinutesByDay.value.get(todayKey()) ?? 0);
 
 /** 本周（周一起算）专注分钟数。 */
 const focusWeekMinutes = computed(() => {
-  const now = new Date();
+  const now = new Date(`${props.today}T12:00:00`);
   const offset = (now.getDay() + 6) % 7;
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
   const startKey = dateKeyOf(monday);
   let sum = 0;
   for (const [key, minutes] of focusMinutesByDay.value) {
-    if (key >= startKey) sum += minutes;
+    if (key >= startKey && key <= props.today) sum += minutes;
   }
   return sum;
 });
@@ -352,15 +350,14 @@ const hasAnyData = computed(
         </div>
       </div>
       <div class="profile-actions">
-        <button type="button" class="profile-action" @click="openProfileEditor">
-          <IconifyIcon icon="lucide:pencil" />
-          编辑资料
+        <button type="button" class="profile-action profile-action-primary" @click="openProfileEditor">
+          <Pencil :size="16" aria-hidden="true" /> <span>编辑资料</span>
         </button>
         <button type="button" class="profile-action" @click="handleExport">
-          导出数据
+          <Download :size="16" aria-hidden="true" /> <span>导出数据</span>
         </button>
         <button type="button" class="profile-action" @click="triggerImport">
-          导入数据
+          <Upload :size="16" aria-hidden="true" /> <span>导入数据</span>
         </button>
         <input
           ref="importInput"
@@ -431,40 +428,34 @@ const hasAnyData = computed(
       </section>
     </div>
 
-    <!-- 番茄钟时间轨迹：左侧标题 + 中间 7 天柱状图 + 右侧三项统计（对齐参考图） -->
+    <button v-if="calendarReminderText" type="button" class="sr-panel home-calendar-reminder" @click="emit('open-calendar')">
+      <Bell :size="18" aria-hidden="true" /> <strong>日程提醒</strong><span>{{ calendarReminderText }}</span>
+    </button>
+
     <section class="sr-panel study-home-focus-board">
       <div class="focus-board-title">
         <span class="focus-board-icon"><IconifyIcon icon="lucide:clock" /></span>
         <div>
-          <p class="focus-board-eyebrow">累计专注</p>
           <h2>番茄钟时间轨迹</h2>
-          <p class="focus-board-sub">完整结束后自动累计</p>
+          <p class="focus-board-sub">最近 7 天 · 已完成的专注时长</p>
         </div>
       </div>
 
       <div class="focus-board-chart">
-        <div class="focus-board-chart-head">
-          <span class="focus-board-range">最近 7 天</span>
-          <span class="focus-board-today">今天 {{ todayFocusMinutes }} 分钟</span>
+        <span class="focus-board-unit" aria-hidden="true">分钟</span>
+        <div class="focus-board-scale" aria-hidden="true">
+          <span>{{ chartMidpoint * 2 }}</span><span>{{ chartMidpoint }}</span><span>0</span>
         </div>
-        <div class="focus-board-bars">
-          <div
-            v-for="day in last7DaysFocusBars"
-            :key="day.key"
-            class="focus-board-bar-col"
-            :class="{ today: day.isToday }"
-            :title="`${day.key}：${day.minutes} 分钟`"
-          >
-            <div class="focus-board-bar-track">
-              <div
-                class="focus-board-bar-fill"
-                :style="{ height: focusBarHeight(day.minutes) }"
-              />
+        <ul class="focus-board-bars" aria-label="最近 7 天的专注分钟数">
+          <li v-for="day in last7DaysFocusBars" :key="day.key" class="focus-board-bar-col"
+            :class="{ today: day.isToday }" :aria-label="`${day.key}，${day.minutes} 分钟`">
+            <div class="focus-board-bar-track" aria-hidden="true">
+              <div class="focus-board-bar-fill" :style="{ height: focusBarHeight(day.minutes) }" />
             </div>
-            <span class="focus-board-bar-label">{{ day.weekday }}</span>
-          </div>
-        </div>
-        <div class="focus-board-axis">自适应刻度</div>
+            <span class="focus-board-bar-value">{{ Number(day.minutes.toFixed(1)) }}</span>
+            <span class="focus-board-bar-label">{{ day.isToday ? '今天' : day.dateLabel }}</span>
+          </li>
+        </ul>
       </div>
 
       <div class="focus-board-stats">
@@ -671,25 +662,33 @@ const hasAnyData = computed(
 
 .profile-actions {
   display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-/* 可点击的资料操作按钮（原来是纯 span，点了没有任何反应） */
 .profile-action {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: 16px auto;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
-  color: rgb(255 255 255 / 0.72);
-  background: rgb(255 255 255 / 0.05);
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 9px;
+  color: rgb(255 255 255 / 0.88);
+  background: rgb(255 255 255 / 0.07);
   cursor: pointer;
   font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
-  transition: all 0.18s ease;
+}
+
+.profile-action-primary {
+  color: var(--study-room-primary);
+  border-color: color-mix(in srgb, var(--study-room-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--study-room-primary) 14%, transparent);
 }
 
 .profile-action:hover {
@@ -814,190 +813,158 @@ const hasAnyData = computed(
   font-variant-numeric: tabular-nums;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * 番茄钟时间轨迹：横向三段布局（标题 / 柱状图 / 统计），对齐参考图。
- * ───────────────────────────────────────────────────────────── */
-.study-home-focus-board {
-  display: grid;
-  grid-template-columns: minmax(150px, 0.9fr) minmax(280px, 1.6fr) minmax(240px, 1.1fr);
-  gap: 20px;
+.study-home .home-calendar-reminder,
+.study-home .study-home-focus-board {
+  background: rgb(15 30 39 / 0.89);
+}
+
+.home-calendar-reminder {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-calendar-reminder svg,
+.home-calendar-reminder span {
+  color: var(--study-room-primary);
+}
+
+.study-home-focus-board {
+  --focus-plot-height: 116px;
+  display: grid;
+  gap: 16px;
   padding: 18px 22px;
 }
 
-/* 左侧标题 */
 .focus-board-title {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
 }
 
 .focus-board-icon {
-  display: flex;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  color: rgb(255 255 255 / 0.55);
-  font-size: 16px;
-}
-
-.focus-board-eyebrow {
-  margin: 0 0 4px;
-  color: rgb(255 255 255 / 0.45);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--study-room-primary);
 }
 
 .focus-board-title h2 {
   margin: 0;
-  color: #fff;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
-  line-height: 1.3;
 }
 
 .focus-board-sub {
-  margin: 5px 0 0;
-  color: rgb(255 255 255 / 0.4);
+  margin: 4px 0 0;
+  color: #bdcdd4;
   font-size: 12px;
 }
 
-/* 中间柱状图 */
 .focus-board-chart {
-  min-width: 0;
-}
-
-.focus-board-chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-  color: rgb(255 255 255 / 0.42);
-  font-size: 11px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 8px 10px;
   font-variant-numeric: tabular-nums;
 }
 
-.focus-board-today {
-  color: rgb(255 255 255 / 0.55);
+.focus-board-unit {
+  grid-column: 1 / -1;
+  color: #bdcdd4;
+  font-size: 11px;
 }
 
-.focus-board-bars {
+.focus-board-scale {
   display: flex;
-  height: 74px;
+  flex-direction: column;
+  justify-content: space-between;
   align-items: flex-end;
-  gap: 8px;
+  height: calc(var(--focus-plot-height) + 12px);
+  margin-top: -6px;
+  font-size: 11px;
+  color: #bdcdd4;
+}
+
+.focus-board-scale span { line-height: 12px; }
+
+.focus-board-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.focus-board-bars::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--focus-plot-height);
+  border-block: 1px solid rgb(255 255 255 / 0.18);
+  background: linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(255 255 255 / 0.14) 50%, transparent calc(50% + 0.5px));
 }
 
 .focus-board-bar-col {
-  display: flex;
-  flex: 1;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
 }
 
 .focus-board-bar-track {
   display: flex;
-  width: 100%;
-  flex: 1;
+  width: min(52%, 42px);
+  height: var(--focus-plot-height);
   align-items: flex-end;
-  overflow: hidden;
-  border-radius: 3px;
-  /* 轨道底色：让"没专注的那天"也能看到空槽位，而不是完全消失 */
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
 }
 
 .focus-board-bar-fill {
   width: 100%;
-  border-radius: 3px;
-  /* 历史日期用中性灰，和参考图一致，避免整排都是亮绿色 */
-  background: rgb(255 255 255 / 0.22);
-  transition: height 0.3s ease;
+  border-radius: 5px 5px 0 0;
+  background: #8bbebc;
 }
 
-.focus-board-bar-col.today .focus-board-bar-fill {
-  background: var(--study-room-primary);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--study-room-primary) 45%, transparent);
-}
+.focus-board-bar-col.today .focus-board-bar-fill { background: var(--study-room-primary); }
+.focus-board-bar-value { margin-top: 4px; font-size: 12px; font-weight: 700; }
+.focus-board-bar-label { color: #bdcdd4; font-size: 11px; }
+.focus-board-bar-col.today :is(.focus-board-bar-label, .focus-board-bar-value) { color: var(--study-room-primary); }
 
-.focus-board-bar-label {
-  color: rgb(255 255 255 / 0.4);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 今天：标签下方加一道白色短线做定位（参考图里「日」下方的白线） */
-.focus-board-bar-col.today .focus-board-bar-label {
-  color: var(--study-room-primary);
-  font-weight: 700;
-  box-shadow: 0 2px 0 0 rgb(255 255 255 / 0.85);
-}
-
-.focus-board-axis {
-  margin-top: 8px;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-  padding-top: 6px;
-  color: rgb(255 255 255 / 0.3);
-  font-size: 10px;
-  text-align: right;
-}
-
-/* 右侧三项统计 */
 .focus-board-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .focus-board-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: 4px;
-  padding: 8px 4px;
-  border-left: 1px solid rgb(255 255 255 / 0.08);
+  padding: 10px 4px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.06);
   text-align: center;
 }
 
-.focus-board-stat:first-child {
-  border-left: 0;
-}
+.focus-board-stat-icon { color: var(--study-room-primary); }
+.focus-board-stat strong { font-size: 17px; font-weight: 800; }
+.focus-board-stat-label { color: #bdcdd4; font-size: 11px; }
 
-.focus-board-stat-icon {
-  color: rgb(255 255 255 / 0.4);
-  font-size: 15px;
-}
-
-.focus-board-stat strong {
-  color: #fff;
-  font-size: 17px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.focus-board-stat-label {
-  color: rgb(255 255 255 / 0.38);
-  font-size: 11px;
-}
-
-@media (max-width: 1100px) {
-  .study-home-focus-board {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .focus-board-stat {
-    border-left: 0;
-    border-top: 1px solid rgb(255 255 255 / 0.08);
-    padding-top: 10px;
-  }
+@media (max-width: 650px) {
+  .study-home-profile { flex-wrap: wrap; }
+  .profile-actions { justify-content: flex-start; width: 100%; }
+  .study-home-focus-board { padding-inline: 12px; }
 }
 
 @media (max-width: 720px) {

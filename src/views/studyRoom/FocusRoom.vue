@@ -35,10 +35,8 @@ function exitImmersive() {
   <div class="focus-room" :class="{ 'is-immersive': immersive }">
     <!-- 常规视图：沉浸时整体卸载，避免与沉浸层各跑一个计时器（会重复响铃、重复计数） -->
     <div v-if="!immersive" class="focus-room-normal">
-      <!-- 布局对齐原项目：标题左上、沉浸按钮右上；标题与按钮同一行且不设背景 -->
       <div class="focus-room-toolbar">
         <div class="focus-room-title">
-          <p class="eyebrow">Deep focus</p>
           <h1>{{ props.sceneCopy.roomTitle }}</h1>
           <p class="subtitle">{{ props.sceneCopy.roomSlogan }}</p>
         </div>
@@ -114,14 +112,15 @@ function exitImmersive() {
 
 .focus-room-toolbar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 16px;
-  padding: 4px 0 8px;
+  padding: 4px 0 20px;
 }
 
 .focus-room-title h1 {
-  margin: 4px 0 0;
+  margin: 0;
   color: #fff;
   font-size: 30px;
   font-weight: 800;
@@ -129,25 +128,15 @@ function exitImmersive() {
 }
 
 .focus-room-title {
-  transform: translate(-8px, -38px);
-}
-
-/* 「Deep focus」小标题：原先没有本地样式，继承了全局主题的深色文字
- * （实测 rgb(31,26,21) 落在深色背景上，对比度仅 1.04，几乎看不见）。
- * 统一到自习室色板：主色 + 字间距，和「计划/阅读」页的 eyebrow 保持一致。 */
-.focus-room-title .eyebrow {
-  margin: 0 0 6px;
-  color: var(--study-room-primary);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  min-width: 0;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.85);
 }
 
 .focus-room-title .subtitle {
   margin: 8px 0 0;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(255 255 255 / 0.86);
   font-size: 15px;
+  line-height: 1.5;
 }
 
 .immersive-entry-btn {
@@ -273,9 +262,4 @@ function exitImmersive() {
   }
 }
 
-@media (max-width: 720px) {
-  .focus-room-title {
-    transform: translateY(-12px);
-  }
-}
 </style>

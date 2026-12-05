@@ -12,11 +12,11 @@ const props = withDefaults(defineProps<{
 
 const imageSrc = computed(() => {
   const baseUrl = import.meta.env.BASE_URL;
+  const imageSet = OPTIMIZED_SCENES.has(props.scene) ? 'optimized' : 'original';
   if (!props.animated) {
-    return `${baseUrl}images/study-room/thumbs/${props.scene}.webp`;
+    return `${baseUrl}images/study-room/${imageSet}/thumbs/${props.scene}.webp`;
   }
 
-  const imageSet = OPTIMIZED_SCENES.has(props.scene) ? 'optimized' : 'original';
   return `${baseUrl}images/study-room/${imageSet}/${props.scene}.webp`;
 });
 </script>

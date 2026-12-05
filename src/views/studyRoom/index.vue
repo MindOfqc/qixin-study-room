@@ -6,12 +6,14 @@ import FocusRoom from './FocusRoom.vue';
 import IslandCheckin from './IslandCheckin.vue';
 import RoomTopBar from './RoomTopBar.vue';
 import SceneAtmosphere from './SceneAtmosphere.vue';
+import StudyCalendar from './StudyCalendar.vue';
 import StudyDocs from './StudyDocs.vue';
 import StudyHome from './StudyHome.vue';
 import StudyPlans from './StudyPlans.vue';
 import TabErrorBoundary from './TabErrorBoundary.vue';
 import { prefetchAdminStats } from './admin-prefetch';
-import { flushStudyRoom } from './study-room-state-store';
+import { countdownLabel, nextCalendarEvents, useCalendarToday } from './study-calendar';
+import { flushStudyRoom, useStudyRoomState } from './study-room-state-store';
 import './study-room-extension.css';
 import { currentUser } from '#/lib/local-auth';
 import type { PixelIconName } from '#/lib/pixel-icons';
@@ -26,17 +28,26 @@ import {
 const route = useRoute();
 const router = useRouter();
 
-type RoomTab = 'focus' | 'island' | 'plans' | 'docs' | 'home' | 'admin';
+type RoomTab = 'focus' | 'island' | 'plans' | 'docs' | 'calendar' | 'home' | 'admin';
 
 const BASE_TAB_ITEMS: { key: RoomTab; icon: PixelIconName; label: string }[] = [
   { key: 'island', icon: 'island', label: '小岛' },
   { key: 'focus', icon: 'focus', label: '专注室' },
   { key: 'plans', icon: 'plans', label: '计划' },
   { key: 'docs', icon: 'docs', label: '阅读' },
+  { key: 'calendar', icon: 'calendar', label: '日历' },
   { key: 'home', icon: 'home', label: '主页' },
 ];
 
 const isAdmin = computed(() => currentUser.value?.isAdmin === true);
+const { state } = useStudyRoomState();
+const calendarToday = useCalendarToday();
+const calendarReminders = computed(() => nextCalendarEvents(state.value.calendar_events ?? [], calendarToday.value)
+  .filter((event) => event.days <= event.reminderDays));
+const calendarReminderText = computed(() => {
+  const first = calendarReminders.value[0];
+  return first ? `${first.title} · ${countdownLabel(first.days)}` : '';
+});
 // 管理页包含 ECharts，按需加载，避免所有用户都为它承担首屏体积。
 const AdminView = defineAsyncComponent(() => import('./AdminView.vue'));
 
@@ -69,11 +80,18 @@ const scene = ref<StudyRoomScene>(readScene());
 const sceneCopy = computed(() => getStudyRoomSceneCopy(scene.value));
 
 function getTab(value: unknown): RoomTab {
-  const tabs: RoomTab[] = ['focus', 'island', 'plans', 'docs', 'home', 'admin'];
-  return tabs.includes(value as RoomTab) ? (value as RoomTab) : 'island';
+  return tabItems.value.find((item) => item.key === value)?.key ?? 'island';
 }
 
 const currentTab = ref<RoomTab>(getTab(route.query.tab));
+const panelViewport = ref<HTMLElement>();
+const readingOpened = ref(false);
+watch(currentTab, (tab) => {
+  if (tab === 'docs') readingOpened.value = true;
+}, { immediate: true });
+watch(currentTab, () => {
+  if (panelViewport.value) panelViewport.value.scrollTop = 0;
+}, { flush: 'post' });
 
 watch(
   () => route.query.tab,
@@ -148,11 +166,13 @@ onBeforeUnmount(() => {
       :scene="scene"
       :active-tab="currentTab"
       :tab-items="tabItems"
+      :calendar-reminders="calendarReminders.length"
+      :calendar-reminder-text="calendarReminderText"
       @switch-scene="switchScene"
       @switch-tab="switchTab"
     />
 
-    <main class="study-room-body">
+    <main ref="panelViewport" class="study-room-body">
       <!-- 每个 tab 都包一层错误边界：单个 tab 渲染出错时只影响自己那块，
            不会因为异常冒泡把整个自习室（含顶栏导航）卸载掉。 -->
       <TabErrorBoundary :reset-key="currentTab" class="study-room-tab-boundary">
@@ -167,6 +187,10 @@ onBeforeUnmount(() => {
           <FocusRoom :scene="scene" :scene-copy="sceneCopy" />
         </section>
 
+        <section v-if="readingOpened" v-show="currentTab === 'docs'" class="study-room-panel">
+          <StudyDocs :active="currentTab === 'docs'" />
+        </section>
+
         <section v-if="currentTab === 'island'" class="study-room-panel study-room-island-panel">
           <IslandCheckin :scene="scene" />
         </section>
@@ -175,8 +199,8 @@ onBeforeUnmount(() => {
           <StudyPlans />
         </section>
 
-        <section v-else-if="currentTab === 'docs'" class="study-room-panel">
-          <StudyDocs />
+        <section v-else-if="currentTab === 'calendar'" class="study-room-panel">
+          <StudyCalendar :today="calendarToday" />
         </section>
 
         <section
@@ -186,8 +210,8 @@ onBeforeUnmount(() => {
           <AdminView />
         </section>
 
-        <section v-else-if="currentTab !== 'focus'" class="study-room-panel">
-          <StudyHome />
+        <section v-else-if="currentTab !== 'focus' && currentTab !== 'docs'" class="study-room-panel">
+          <StudyHome :today="calendarToday" :calendar-reminder-text="calendarReminderText" @open-calendar="switchTab('calendar')" />
         </section>
       </TabErrorBoundary>
     </main>
@@ -246,6 +270,12 @@ onBeforeUnmount(() => {
 .study-room-panel {
   min-height: 100%;
   padding: 24px;
+}
+
+@media (max-width: 520px) {
+  .study-room-panel {
+    padding-inline: 12px;
+  }
 }
 
 /* 小岛页：热力图贴住页面下边界，因此取消底部内边距 */

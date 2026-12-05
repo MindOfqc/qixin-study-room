@@ -29,6 +29,8 @@ const props = defineProps<{
   scene: StudyRoomScene;
   activeTab: string;
   tabItems: { key: string; icon: PixelIconName; label: string }[];
+  calendarReminders: number;
+  calendarReminderText: string;
 }>();
 
 const emit = defineEmits<{
@@ -244,10 +246,14 @@ onBeforeUnmount(() => {
         type="button"
         class="nav-item"
         :class="{ active: activeTab === item.key }"
+        :aria-current="activeTab === item.key ? 'page' : undefined"
+        :title="item.key === 'calendar' && calendarReminders ? calendarReminderText : undefined"
+        :aria-label="item.key === 'calendar' && calendarReminders ? `日历，${calendarReminders} 项日程提醒，${calendarReminderText}` : undefined"
         @click="emit('switch-tab', item.key)"
       >
         <PixelIcon :name="item.icon" :size="18" class="nav-item-icon" />
         {{ item.label }}
+        <span v-if="item.key === 'calendar' && calendarReminders" class="calendar-nav-count" aria-hidden="true">{{ calendarReminders > 9 ? '9+' : calendarReminders }}</span>
       </button>
     </nav>
 
@@ -753,6 +759,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 2px;
   padding: 6px;
+  min-width: 0;
   border: 1px solid
     color-mix(in srgb, var(--study-room-primary, #d7ef83) 18%, transparent);
   border-radius: 999px;
@@ -806,6 +813,17 @@ onBeforeUnmount(() => {
   font-weight: 600;
   white-space: nowrap;
   transition: all 0.18s ease;
+}
+
+.calendar-nav-count {
+  min-width: 16px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: #e6ceff;
+  color: #24192f;
+  text-align: center;
+  font-size: 10px;
+  line-height: 16px;
 }
 
 .nav-item-icon {
@@ -1044,14 +1062,23 @@ onBeforeUnmount(() => {
   height: 14px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1250px) {
   .room-top-bar {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
   }
 
   .nav-brand-name {
     display: none;
   }
+
+  .nav-capsule {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav-brand { padding-inline: 4px; }
+  .nav-item { padding-inline: 9px; }
 }
 
 @media (max-width: 720px) {
@@ -1127,5 +1154,31 @@ onBeforeUnmount(() => {
   .scene-menu-head p:last-child {
     font-size: 11px;
   }
+}
+
+@media (max-width: 520px) {
+  .nav-capsule {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    overflow: visible;
+    border-radius: 14px;
+  }
+
+  .nav-brand, .nav-divider, .scene-trigger-chevron { display: none; }
+
+  .nav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    gap: 3px;
+    padding: 4px 0;
+    border-radius: 8px;
+    font-size: 10px;
+  }
+
+  .calendar-nav-count { position: absolute; inset: 1px 0 auto auto; }
 }
 </style>

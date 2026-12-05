@@ -16,7 +16,6 @@ import {
   speakReminder,
   unlockReminderAudio,
 } from './focus-reminder-engine';
-import { focusRoundActive } from './focus-session-signal';
 import { loadReminderPrefs } from './focus-reminder-prefs';
 import { useStudyRoomState, scheduleSaveStudyRoom } from './study-room-state-store';
 
@@ -65,10 +64,6 @@ let originalTitle = '';
 let titleFlashing = false;
 /** 本轮提醒的播报权：多标签页同时开着时只让一个页面出声。 */
 let fireClaimed = false;
-let fireKey = '';
-let spokenKey = '';
-let firedAt = 0;
-let firedMode: TimerMode = 'focus';
 let removeUnlockListener: (() => void) | null = null;
 
 function createSessionId() {
@@ -166,10 +161,10 @@ function speakNow(prefs: ReturnType<typeof loadReminderPrefs>) {
   return speakReminder(prefs.text, prefs);
 }
 
-/** 把提示音与到点回调排到音频时间轴上：隐藏标签页里主线程定时器被降频也能准点响。 */
+/** 在前台用音频时钟对齐提示音和计时结束。 */
 function armReminderForRound() {
   const prefs = loadReminderPrefs();
-  if (!prefs.enabled || expiresAt === null) {
+  if (!prefs.enabled || expiresAt === null || document.hidden) {
     cancelReminder();
     return;
   }
@@ -187,32 +182,29 @@ function armReminderForRound() {
       if (!fireClaimed) return;
       const current = loadReminderPrefs();
       if (!current.enabled || !current.useVoice || !withVoice) return;
-      if (speakNow(current)) spokenKey = fireKey;
+      speakNow(current);
     },
   });
 }
 
-function recordCompletedFocusSession(minutes: number) {
+function recordCompletedFocusSession(minutes: number, completedAt: number) {
   // 完整专注结束后写入本地 focus_sessions，供主页统计。
   const sessions = state.value.focus_sessions ?? [];
-  const last = sessions[sessions.length - 1];
-  if (last && last.sessionId === sessionId) return;
+  if (sessions.some((session) => session.sessionId === sessionId)) return;
   state.value.focus_sessions = [
     ...sessions,
-    { minutes, sessionId, createdAt: new Date().toISOString() },
+    { minutes, sessionId, createdAt: new Date(completedAt).toISOString() },
   ];
   scheduleSaveStudyRoom();
 }
 
-function handleExpire(fromAudio = false) {
+function handleExpire(fromAudio = false, silent = document.hidden) {
   // 音频回调与主线程定时器可能同时到达，只处理一次。
   if (!isRunning.value) return;
-  // 从定时器进来说明音频那一路没走（典型是标签页被冻结后恢复），
-  // 这时排好的响铃还停在旧的音频时间上，必须立刻补响并把旧的排程撤掉。
+  // 由计时器结算时清除旧排程，避免浏览器恢复后重复响铃。
   if (!fromAudio) cancelReminder();
   const wasFocus = mode.value === 'focus';
   const key = `${sessionId}:${wasFocus ? 'focus' : 'break'}`;
-  fireKey = key;
   const prefs = loadReminderPrefs();
   fireClaimed = claimReminderFire(key);
 
@@ -223,17 +215,17 @@ function handleExpire(fromAudio = false) {
     flashTitle();
   }
   // 提示音没排上（比如音频被浏览器拦着）时立刻补一声。
-  if (prefs.enabled && !hasArmedReminder() && prefs.sound !== 'none') {
+  if (!silent && fireClaimed && prefs.enabled && !hasArmedReminder() && prefs.sound !== 'none') {
     playReminderNow(prefs.sound);
   }
   // 定时器兜底这条路没有音频回调，语音也要在这里补播。
-  if (!fromAudio && prefs.enabled && prefs.useVoice && wasFocus) {
-    if (speakNow(prefs)) spokenKey = key;
+  if (!silent && fireClaimed && !fromAudio && prefs.enabled && prefs.useVoice && wasFocus) {
+    speakNow(prefs);
   }
 
   if (wasFocus) {
     completed.value += 1;
-    recordCompletedFocusSession(props.focusMinutes);
+    recordCompletedFocusSession(props.focusMinutes, expiresAt ?? Date.now());
   } else {
     round.value += 1;
     sessionId = createSessionId();
@@ -241,10 +233,7 @@ function handleExpire(fromAudio = false) {
   mode.value = wasFocus ? 'break' : 'focus';
   remaining.value = (wasFocus ? props.breakMinutes : props.focusMinutes) * 60;
   isRunning.value = false;
-  focusRoundActive.value = false;
   expiresAt = null;
-  firedAt = Date.now();
-  firedMode = wasFocus ? 'focus' : 'break';
   persist();
 }
 
@@ -255,12 +244,7 @@ function start() {
   }
   expiresAt = Date.now() + remaining.value * 1000;
   isRunning.value = true;
-  focusRoundActive.value = true;
   fireClaimed = false;
-  fireKey = '';
-  spokenKey = '';
-  firedAt = 0;
-  firedMode = mode.value;
   restoreTitle();
   persist();
   armReminderForRound();
@@ -272,7 +256,6 @@ function pause() {
   }
   expiresAt = null;
   isRunning.value = false;
-  focusRoundActive.value = false;
   restoreTitle();
   persist();
   cancelReminder();
@@ -283,7 +266,6 @@ function reset() {
   sessionId = createSessionId();
   expiresAt = null;
   isRunning.value = false;
-  focusRoundActive.value = false;
   mode.value = 'focus';
   round.value = 1;
   completed.value = 0;
@@ -305,7 +287,6 @@ function skip() {
   }
   expiresAt = null;
   isRunning.value = false;
-  focusRoundActive.value = false;
   restoreTitle();
   persist();
   cancelReminder();
@@ -328,15 +309,18 @@ function clearTimer() {
 }
 
 function onVisibility() {
-  if (document.hidden) return;
+  if (document.hidden) {
+    cancelReminder();
+    return;
+  }
   restoreTitle();
-  // 语音在后台标签页可能没播出来，回到前台补播一次（只有专注轮才需要播报）。
-  if (!fireClaimed || !firedAt || spokenKey === fireKey) return;
-  if (firedMode !== 'focus') return;
-  if (Date.now() - firedAt > 120_000) return;
-  const prefs = loadReminderPrefs();
-  if (!prefs.enabled || !prefs.useVoice || !prefs.text.trim()) return;
-  if (speakNow(prefs)) spokenKey = fireKey;
+  if (!isRunning.value || expiresAt === null) return;
+  if (expiresAt <= Date.now()) {
+    handleExpire(false, true);
+    return;
+  }
+  remaining.value = secondsUntil(expiresAt);
+  armReminderForRound();
 }
 
 onMounted(() => {
@@ -355,15 +339,12 @@ onMounted(() => {
         remaining.value = restored;
         expiresAt = deadline;
         isRunning.value = true;
-        // 恢复运行中的计时也必须重新标记专注轮，否则切到后台时环境音会被静音，
-        // 只剩听不见的保活音，标签页仍可能被浏览器冻结。
-        focusRoundActive.value = true;
         armReminderForRound();
       } else {
         // 已过期：结算并切到下一阶段
         if (snapshot.mode === 'focus') {
           completed.value += 1;
-          recordCompletedFocusSession(props.focusMinutes);
+          recordCompletedFocusSession(snapshot.focusMinutes, deadline);
         } else {
           round.value += 1;
           sessionId = createSessionId();
@@ -373,6 +354,7 @@ onMounted(() => {
           (snapshot.mode === 'focus' ? snapshot.breakMinutes : snapshot.focusMinutes) * 60;
         isRunning.value = false;
         expiresAt = null;
+        persist();
       }
     } else {
       // 未运行时：时长设置没变就恢复暂停时的剩余时间，否则以当前 props 为准，
@@ -443,7 +425,6 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  focusRoundActive.value = false;
   cancelReminder();
   clearTimer();
   removeUnlockListener?.();

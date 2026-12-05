@@ -5,9 +5,10 @@ import { getStudyRoomSceneCopy, type StudyRoomScene } from './study-room-scene';
 import {
   SCENE_VIDEOS,
   activeSceneVideo,
-  sceneVideoAudioUnlocked,
+  sceneVideoMuted,
   setActiveSceneVideo,
   setSceneVideoPlaying,
+  syncSceneVideoMute,
 } from './scene-video-audio';
 import SceneArtwork from './SceneArtwork.vue';
 
@@ -60,9 +61,21 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 const videoRef = ref<HTMLVideoElement | null>(null);
 const videoReady = ref(false);
 const motionEnabled = ref(false);
+const configuredVideoBase = (
+  (import.meta.env.VITE_SCENE_VIDEO_BASE_URL as string | undefined) ?? ''
+).trim();
+const configuredVideoVersion = (
+  (import.meta.env.VITE_SCENE_VIDEO_VERSION as string | undefined) ?? ''
+).trim();
 const sceneVideo = computed(() => {
   const filename = SCENE_VIDEOS[props.scene];
-  return filename ? `${import.meta.env.BASE_URL}videos/study-room/${filename}` : '';
+  if (!filename) return '';
+  const baseUrl =
+    configuredVideoBase || `${import.meta.env.BASE_URL}videos/study-room`;
+  const version = configuredVideoVersion
+    ? `?v=${encodeURIComponent(configuredVideoVersion)}`
+    : '';
+  return `${baseUrl.replace(/\/+$/, '')}/${filename}${version}`;
 });
 
 let ctx: CanvasRenderingContext2D | null = null;
@@ -369,6 +382,10 @@ function stop(): void {
 
 function handleVideoPlaying(event: Event): void {
   if (event.target !== videoRef.value) return;
+  if (document.hidden) {
+    videoRef.value?.pause();
+    return;
+  }
   videoReady.value = true;
   setSceneVideoPlaying(true);
   stop();
@@ -394,6 +411,7 @@ function handleVideoPaused(event: Event): void {
 }
 
 function handleVisibility(): void {
+  syncSceneVideoMute();
   if (document.hidden) {
     stop();
     videoRef.value?.pause();
@@ -469,7 +487,7 @@ onBeforeUnmount(() => {
           :class="{ 'is-playing': videoReady }"
           :src="sceneVideo"
           autoplay
-          :muted="!sceneVideoAudioUnlocked"
+          :muted="sceneVideoMuted"
           loop
           playsinline
           preload="auto"

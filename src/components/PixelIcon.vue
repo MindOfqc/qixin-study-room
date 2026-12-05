@@ -7,6 +7,7 @@ const iconByName: Record<PixelIconName, string> = {
   focus: 'lucide:target',
   plans: 'lucide:flag',
   docs: 'lucide:book-open',
+  calendar: 'lucide:calendar',
   home: 'lucide:chart-line-up',
   admin: 'lucide:shield-check',
 };

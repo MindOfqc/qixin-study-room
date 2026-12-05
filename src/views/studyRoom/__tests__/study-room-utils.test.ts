@@ -9,6 +9,24 @@ import {
   todayKey,
 } from '../study-room-store';
 import { asStudyRoomScene, STUDY_ROOM_DEFAULT_SCENE } from '../study-room-scene';
+import { calendarMonthDays, countdownLabel, daysUntil, holidayOn, isMakeupWorkday } from '../study-calendar';
+
+describe('study room calendar', () => {
+  it('keeps the Monday-first grid aligned across the new year', () => {
+    const days = calendarMonthDays('2027-01');
+    expect(days[0]?.key).toBe('2026-12-28');
+    expect(days.filter((day) => day.inMonth)).toHaveLength(31);
+    expect(days.at(-1)?.key).toBe('2027-01-31');
+    expect(holidayOn('2027-01-02')?.[0]).toBe('元旦');
+    expect(isMakeupWorkday('2027-01-31')).toBe(true);
+  });
+
+  it('calculates day-based countdowns across time changes and year boundaries', () => {
+    expect(daysUntil('2027-01-02', '2026-12-31')).toBe(2);
+    expect(daysUntil('2026-03-09', '2026-03-07')).toBe(2);
+    expect([0, 1, 7].map(countdownLabel)).toEqual(['今天', '明天', '还有 7 天']);
+  });
+});
 
 describe('study room date helpers', () => {
   afterEach(() => {

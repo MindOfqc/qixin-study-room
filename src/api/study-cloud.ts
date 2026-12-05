@@ -10,8 +10,11 @@ const BASE = (
 ).replace(/\/+$/, '');
 
 const SESSION_KEY = 'qingyan-study-room:cloud-session:v1';
-// 这条链路会「挂住」而不是立刻失败，所以单次超时压短、用更多次重试换总耗时。
+// 这条链路会「挂住」而不是立刻失败，所以普通请求用短超时并自动重试。
 const REQUEST_TIMEOUT = 6_000;
+// 登录和状态同步会经过 PBKDF2、D1 与跨境 TLS，实测可超过 6 秒；给慢但有效的请求单独留预算。
+const AUTH_TIMEOUT = 20_000;
+const STATE_TIMEOUT = 20_000;
 const EMAIL_CODE_TIMEOUT = 25_000;
 // 管理页统计要等 16 条 D1 查询，实测首字节 2~3 秒、TLS 握手能到十几秒。
 // 用一次长预算换掉「6 秒掐断再重试四次」：慢但能成的请求不该被丢掉。
@@ -255,10 +258,15 @@ export async function cloudRegister(input: {
   code: string;
   password: string;
 }): Promise<{ token: string; expiresAt: string; user: CloudUser }> {
-  const { status, payload } = await request('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  const { status, payload } = await request(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    undefined,
+    { timeoutMs: AUTH_TIMEOUT },
+  );
   if (status === 201) return authResult(payload);
   throw new CloudError(codeOfStatus(status, payload), retryAfterOf(payload));
 }
@@ -267,10 +275,15 @@ export async function cloudLogin(
   account: string,
   password: string,
 ): Promise<{ token: string; expiresAt: string; user: CloudUser }> {
-  const { status, payload } = await request('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ account, password }),
-  });
+  const { status, payload } = await request(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ account, password }),
+    },
+    undefined,
+    { timeoutMs: AUTH_TIMEOUT },
+  );
   if (status === 200) return authResult(payload);
   if (status === 401) throw new CloudError('invalid_credentials');
   throw new CloudError(codeOfStatus(status, payload), retryAfterOf(payload));
@@ -310,10 +323,15 @@ export async function cloudResetPassword(
   code: string,
   password: string,
 ): Promise<void> {
-  const { status, payload } = await request('/api/auth/reset-password', {
-    method: 'POST',
-    body: JSON.stringify({ email, code, password }),
-  });
+  const { status, payload } = await request(
+    '/api/auth/reset-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
+    },
+    undefined,
+    { timeoutMs: AUTH_TIMEOUT },
+  );
   if (status === 200) return;
   throw new CloudError(codeOfStatus(status, payload), retryAfterOf(payload));
 }
@@ -325,10 +343,15 @@ export async function cloudBindEmail(input: {
   email: string;
   code: string;
 }): Promise<void> {
-  const { status, payload } = await request('/api/auth/bind-email', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  const { status, payload } = await request(
+    '/api/auth/bind-email',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    undefined,
+    { timeoutMs: AUTH_TIMEOUT },
+  );
   if (status === 200) return;
   if (status === 401) throw new CloudError('invalid_credentials');
   throw new CloudError(codeOfStatus(status, payload), retryAfterOf(payload));
@@ -345,7 +368,12 @@ export async function cloudLogout(token: string): Promise<void> {
 export async function cloudMe(
   token: string,
 ): Promise<CloudUser | null> {
-  const { status, payload } = await request('/api/auth/me', { method: 'GET' }, token);
+  const { status, payload } = await request(
+    '/api/auth/me',
+    { method: 'GET' },
+    token,
+    { timeoutMs: AUTH_TIMEOUT },
+  );
   if (status === 200 && payload && typeof payload === 'object') {
     const user = (
       payload as { user?: { id?: unknown; username?: unknown; isAdmin?: unknown } }
@@ -365,7 +393,12 @@ export interface CloudState {
 }
 
 export async function cloudGetState(token: string): Promise<CloudState | null> {
-  const { status, payload } = await request('/api/state', { method: 'GET' }, token);
+  const { status, payload } = await request(
+    '/api/state',
+    { method: 'GET' },
+    token,
+    { timeoutMs: STATE_TIMEOUT },
+  );
   if (status === 404) return null;
   if (status !== 200 || !payload || typeof payload !== 'object') {
     throw new CloudError(codeOfStatus(status, payload));
@@ -409,6 +442,7 @@ export async function cloudPutState(
       ),
     },
     token,
+    { timeoutMs: STATE_TIMEOUT },
   );
   if (status === 200 && payload && typeof payload === 'object') {
     const value = payload as { updatedAt?: unknown; revision?: unknown };

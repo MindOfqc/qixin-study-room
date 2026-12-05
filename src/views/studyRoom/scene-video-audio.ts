@@ -19,6 +19,7 @@ export const SCENE_VIDEOS: Partial<Record<StudyRoomScene, string>> = {
 export const activeSceneVideo = shallowRef<HTMLVideoElement | null>(null);
 export const sceneVideoAudioActive = ref(false);
 export const sceneVideoAudioUnlocked = ref(false);
+export const sceneVideoMuted = ref(true);
 export const sceneVideoVolume = ref(0.3);
 
 export function setActiveSceneVideo(element: HTMLVideoElement | null): void {
@@ -28,7 +29,7 @@ export function setActiveSceneVideo(element: HTMLVideoElement | null): void {
     return;
   }
   element.volume = sceneVideoVolume.value;
-  element.muted = !sceneVideoAudioUnlocked.value;
+  element.muted = sceneVideoMuted.value;
 }
 
 export function setSceneVideoPlaying(playing: boolean): void {
@@ -36,7 +37,7 @@ export function setSceneVideoPlaying(playing: boolean): void {
   const element = activeSceneVideo.value;
   if (!element) return;
   element.volume = sceneVideoVolume.value;
-  element.muted = !sceneVideoAudioUnlocked.value;
+  element.muted = sceneVideoMuted.value;
 }
 
 export function setSceneVideoVolume(volume: number): void {
@@ -46,5 +47,10 @@ export function setSceneVideoVolume(volume: number): void {
 
 export function unlockSceneVideoAudio(): void {
   sceneVideoAudioUnlocked.value = true;
-  if (activeSceneVideo.value) activeSceneVideo.value.muted = false;
+  syncSceneVideoMute();
+}
+
+export function syncSceneVideoMute(): void {
+  sceneVideoMuted.value = document.hidden || !sceneVideoAudioUnlocked.value;
+  if (activeSceneVideo.value) activeSceneVideo.value.muted = sceneVideoMuted.value;
 }

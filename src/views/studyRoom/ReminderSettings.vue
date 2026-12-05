@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
       </div>
       <p v-if="previewHint" class="reminder-hint">{{ previewHint }}</p>
       <p class="reminder-tip">
-        提示音与语音会在页面切到后台时照常响起，音色：{{ voiceLabel }}。
+        提示音和语音仅在页面可见时播放。当前音色为 {{ voiceLabel }}。
       </p>
     </section>
   </div>

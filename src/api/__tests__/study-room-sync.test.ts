@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   bootstrapStudyRoom,
+  normalizeStudyRoomState,
   saveStudyRoom,
   SyncApiError,
 } from '../study-room-sync';
@@ -45,6 +46,18 @@ async function captureError(run: () => Promise<unknown>): Promise<SyncApiError> 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it('preserves reading metadata and calendar events while accepting older backups', () => {
+  const legacy = { id: 'doc-1', title: '原文', content: '正文', updatedAt: '2026-12-05T00:00:00Z' };
+  const reading = { ...legacy, id: 'doc-2', readingProgress: 55, readingNote: '复习第二章' };
+  const event = { id: 'event-1', title: '期末考试', date: '2027-01-04', note: '', reminderDays: 7 };
+  expect(normalizeStudyRoomState({ ...state, docs: [legacy] })).toEqual({ ...state, docs: [legacy] });
+  expect(normalizeStudyRoomState({
+    ...state,
+    docs: [legacy, reading],
+    calendar_events: [event, { ...event, date: '2027-02-29' }],
+  })).toEqual({ ...state, docs: [legacy, reading], calendar_events: [event] });
 });
 
 describe('bootstrapStudyRoom', () => {

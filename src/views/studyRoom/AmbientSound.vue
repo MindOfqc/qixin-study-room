@@ -4,7 +4,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import IconifyIcon from '#/components/IconifyIcon.vue';
 
 import { createAmbientEngine, type AmbientEngine } from './ambient-audio';
-import { focusRoundActive } from './focus-session-signal';
 import { getStudyRoomSceneCopy, type StudyRoomScene } from './study-room-scene';
 import {
   SCENE_VIDEOS,
@@ -37,6 +36,7 @@ watch(volume, (v) => {
 function applyAudioLevels() {
   const videoIsAudible = Boolean(SCENE_VIDEOS[props.scene]) && sceneVideoAudioActive.value;
   engine?.setVolume(videoIsAudible ? 0 : volumeRef.value);
+  engine?.setMuted(document.hidden);
   setSceneVideoVolume(volumeRef.value);
 }
 
@@ -62,12 +62,12 @@ onMounted(() => {
     document.removeEventListener('keydown', unlock);
   };
 
-  document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('visibilitychange', applyAudioLevels);
 });
 
 onBeforeUnmount(() => {
   gestureCleanup?.();
-  document.removeEventListener('visibilitychange', onVisibility);
+  document.removeEventListener('visibilitychange', applyAudioLevels);
   engine?.dispose();
   engine = null;
 });
@@ -79,22 +79,6 @@ watch(
     applyAudioLevels();
   },
 );
-
-// 离开页面静音，回来恢复；但专注进行中不静音——正在发声的标签页不会被浏览器冻结，
-// 冻结会连带停掉音频时钟，结束提醒就永远不会响。
-function onVisibility() {
-  if (document.hidden) {
-    if (focusRoundActive.value && volumeRef.value > 0) {
-      engine?.setVolume(volumeRef.value);
-      return;
-    }
-    if (engine?.isRunning()) {
-      engine.setVolume(0);
-    }
-  } else {
-    applyAudioLevels();
-  }
-}
 
 function toggleOpen() {
   if (pressedPoint.value) return;

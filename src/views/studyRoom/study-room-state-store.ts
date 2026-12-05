@@ -123,9 +123,9 @@ function storeCloudMeta(userIdValue: string, meta: CloudMeta): void {
 }
 
 /** 云端存的是「状态 + 资料 + 场景」一整份，和导出备份同构。 */
-function cloudPayload(): string {
+function cloudPayload(value = state.value): string {
   return JSON.stringify({
-    state: normalizeStudyRoomState(state.value) ?? emptyStudyRoomState(),
+    state: normalizeStudyRoomState(value) ?? emptyStudyRoomState(),
     profile: {
       nickname: profile.nickname,
       avatar: profile.avatar,
@@ -135,6 +135,17 @@ function cloudPayload(): string {
       window.localStorage.getItem(STUDY_ROOM_SCENE_STORAGE_KEY),
     ),
   });
+}
+
+export function fitsStudyRoomSync(next: StudyRoomState): boolean {
+  if (STATIC_MODE) {
+    return !cloudEnabled() || jsonByteLength(cloudPayload(next)) <= 512 * 1024;
+  }
+  return jsonByteLength(JSON.stringify({
+    profile: profilePayload(),
+    state: normalizeStudyRoomState(next),
+    baseUpdatedAt: updatedAt.value,
+  })) <= MAX_SYNC_BYTES;
 }
 
 function applyCloudPayload(raw: string): boolean {

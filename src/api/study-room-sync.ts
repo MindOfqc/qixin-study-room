@@ -5,6 +5,7 @@ import {
   NICKNAME_MAX_BYTES,
 } from '#/lib/profile-state';
 import type {
+  StudyRoomCalendarEvent,
   StudyRoomCheckin,
   StudyRoomDoc,
   StudyRoomFocusSession,
@@ -159,12 +160,40 @@ function isDoc(value: unknown): value is StudyRoomDoc {
   );
 }
 
+function docImageAssets(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+  const assets: Record<string, string> = {};
+  for (const [source, dataUrl] of Object.entries(value).slice(0, 24)) {
+    if (
+      source.length > 0 && source.length <= 512 &&
+      typeof dataUrl === 'string' && dataUrl.length <= 320 * 1024 &&
+      /^data:image\/(?:avif|gif|jpe?g|png|webp);base64,/i.test(dataUrl)
+    ) {
+      assets[source] = dataUrl;
+    }
+  }
+  return Object.keys(assets).length ? assets : undefined;
+}
+
 function isTodo(value: unknown): value is StudyRoomTodo {
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
     typeof value.title === 'string' &&
     typeof value.completed === 'boolean'
+  );
+}
+
+function isCalendarEvent(value: unknown): value is StudyRoomCalendarEvent {
+  if (!isRecord(value) || !isDateKey(value.date)) return false;
+  const date = new Date(`${value.date}T00:00:00Z`);
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.date &&
+    typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 100 &&
+    typeof value.title === 'string' && value.title.trim().length > 0 && value.title.length <= 80 &&
+    typeof value.note === 'string' && value.note.length <= 500 &&
+    typeof value.reminderDays === 'number' && Number.isInteger(value.reminderDays) &&
+    value.reminderDays >= 0 && value.reminderDays <= 30
   );
 }
 
@@ -220,12 +249,19 @@ export function normalizeStudyRoomState(raw: unknown): StudyRoomState | null {
         done: task.done,
       })),
     })),
-    docs: listOf(raw.docs, isDoc).map((doc) => ({
-      id: doc.id,
-      title: doc.title,
-      content: doc.content,
-      updatedAt: doc.updatedAt,
-    })),
+    docs: listOf(raw.docs, isDoc).map((doc) => {
+      const imageAssets = docImageAssets(doc.imageAssets);
+      return {
+        id: doc.id,
+        title: doc.title,
+        content: doc.content,
+        updatedAt: doc.updatedAt,
+        ...(typeof doc.readingProgress === 'number' && Number.isInteger(doc.readingProgress) &&
+          doc.readingProgress >= 0 && doc.readingProgress <= 100 ? { readingProgress: doc.readingProgress } : {}),
+        ...(typeof doc.readingNote === 'string' ? { readingNote: doc.readingNote.slice(0, 5000) } : {}),
+        ...(imageAssets ? { imageAssets } : {}),
+      };
+    }),
     todos: listOf(raw.todos, isTodo).map((todo) => ({
       id: todo.id,
       title: todo.title,
@@ -238,6 +274,11 @@ export function normalizeStudyRoomState(raw: unknown): StudyRoomState | null {
       sessionId: session.sessionId,
       createdAt: session.createdAt,
     })),
+    ...(Array.isArray(raw.calendar_events) ? {
+      calendar_events: listOf(raw.calendar_events, isCalendarEvent).slice(0, 500).map((event) => ({
+        id: event.id, date: event.date, title: event.title, note: event.note, reminderDays: event.reminderDays,
+      })),
+    } : {}),
   };
 }
 
