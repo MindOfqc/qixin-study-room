@@ -1,6 +1,6 @@
 # 栖心自习室
 
-一个面向学习者的沉浸式自习空间。它把 3D 小岛打卡、番茄专注、学习计划、阅读笔记、主页统计和一个小型对话室放进同一个界面，用雨林、雪日、星夜、海岸、麦田等自然场景帮助用户进入专注状态。
+一个面向学习者的沉浸式自习空间。它把 3D 小岛打卡、番茄专注、学习计划、阅读笔记、日历、主页统计和一个小型对话室放进同一个界面，用雨林、雪日、星夜、海岸、麦田等自然场景帮助用户进入专注状态。
 
 **在线体验：** https://qixin-study-room-j8vzdjdlheu.qoder.website
 
@@ -23,9 +23,10 @@
 - **云端账号**：QQ 邮箱验证码注册、用户名或邮箱登录、邮箱找回密码与老账号绑定邮箱；密码哈希与登录态由服务端保管，数据跟账号走。
 - **小岛打卡**：3D 像素小岛随打卡成长，展示持续来访、岛龄、本周足迹和年度热力图。
 - **专注室**：25 / 45 / 60 分钟番茄钟，沉浸模式，今日待办，以及 Web Audio 实时合成的环境音；切到小岛、计划等其他页签时计时和结束提醒仍继续运行。
-- **结束提醒**：自定义提示文字，专注结束后播报语音并响起提示铃；页面切到后台也能准点提醒。
+- **结束提醒**可自定义提示文字与声音。切到其他浏览器标签页时，自习室静音，番茄钟继续计时。
 - **学习计划**：把长期目标拆成任务，记录完成状态和整体进度。
-- **阅读笔记**：新建、编辑和保存文档，集中管理学习记录。
+- **阅读笔记**支持新建文档，导入 UTF-8 TXT 或 Markdown，通过标题目录跳转，自动保存阅读进度，并为每篇文档记笔记。
+- **日历**显示中国大陆已收录年份的放假和调休安排。个人特殊日期支持站内倒计时和提前提醒。
 - **主页统计**：加入天数、连续活跃、打卡总数、年度进度和最近 7 天专注轨迹。
 - **对话室**：顶栏进入，消息存 D1，带头像与限流；头像按作者存一份（`chat_authors`），所有人看到的都是发言者自己上传的头像，没上传过就显示名字首字。管理员发言带「管理员」徽章，由服务端按登录账号的 `is_admin` 判定后随消息返回。
 - **管理后台**：管理员可见「管理」页签，查看注册用户、在线用户、云端数据量、登录地点、近 14 天登录 / 注册趋势和最近登录记录；图表由 ECharts 绘制。
@@ -38,34 +39,17 @@
 
 背景做的是"很轻"的动效：底图缓慢推拉（64–104 秒一个来回，缩放幅度 1.4%），再叠三层景深的粒子——远景更淡更慢、近景更大更亮，雨丝角度与雪花飘向跟随同一条慢速风场。刻意没有做整屏光带、模糊重影和明暗呼吸，避免长时间盯着晕；系统开启"减少动态"时全部静止。
 
-<p align="center">
-  <img src="docs/screenshots/scene-rain.jpg" width="32%" alt="雨林" />
-  <img src="docs/screenshots/scene-snow.jpg" width="32%" alt="雪日" />
-  <img src="docs/screenshots/scene-cloud.jpg" width="32%" alt="暖云" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/scenes.jpg" width="70%" alt="背景选择器" />
-  <img src="docs/screenshots/scenes-mobile.jpg" width="24%" alt="移动端背景选择" />
-</p>
-
 每套背景配有独立的合成环境音：雨声、雪落、云影、夜虫、海浪、晨鸟、蝉鸣、水光、麦浪。合成用立体声底噪（左右声道独立噪声）铺开声场，瞬态走一条生成式混响总线，雨滴、蟋蟀、鸟叫、浪涌、水泡、麦浪都用随机间隔触发并带随机音高与声像，听不出 LFO 式的周期感。右上角音量按钮可以调节或静音，切换背景时环境音会同步切换。
 
 ## 界面预览
 
 <p align="center">
   <img src="docs/screenshots/focus.jpg" width="49%" alt="专注室" />
-  <img src="docs/screenshots/reminder.jpg" width="49%" alt="专注结束提醒设置" />
-</p>
-<p align="center">
   <img src="docs/screenshots/plans.jpg" width="49%" alt="学习计划" />
+</p>
+<p align="center">
   <img src="docs/screenshots/docs.jpg" width="49%" alt="阅读笔记" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/home.jpg" width="49%" alt="主页统计" />
-  <img src="docs/screenshots/admin.jpg" width="49%" alt="管理后台" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/mobile.jpg" width="280" alt="移动端小岛" />
+  <img src="docs/screenshots/calendar.jpg" width="49%" alt="日历与个人提醒" />
 </p>
 
 ## 云端服务
@@ -140,8 +124,10 @@ npx wrangler secret put MAIL_USERNAME --config cloudflare/chat-worker/wrangler.t
 npx wrangler secret put MAIL_PASSWORD --config cloudflare/chat-worker/wrangler.toml
 npx wrangler secret put MAIL_SENDER_NAME --config cloudflare/chat-worker/wrangler.toml
 npx wrangler secret put EMAIL_CODE_SECRET --config cloudflare/chat-worker/wrangler.toml
-npx wrangler deploy --config cloudflare/chat-worker/wrangler.toml
+pnpm chat:deploy
 ```
+
+`pnpm chat:deploy` 会先从 Git 跟踪的媒体清单生成 Worker 静态资源目录，再部署接口与九段场景视频；新增视频后需先纳入 Git。
 
 `MAIL_USERNAME` 是发信的 QQ 邮箱，`MAIL_PASSWORD` 是 QQ 邮箱设置里生成的 **SMTP 授权码**（不是 QQ 登录密码）；`MAIL_FROM` 不填时默认使用 `MAIL_USERNAME`。`EMAIL_CODE_SECRET` 用一段足够长的随机字符串。
 
@@ -149,7 +135,7 @@ npx wrangler deploy --config cloudflare/chat-worker/wrangler.toml
 
 ```text
 src/
-  views/studyRoom/   自习室页面：小岛、专注室、计划、阅读、主页、管理后台
+  views/studyRoom/   自习室页面：小岛、专注室、计划、阅读、日历、主页、管理后台
   api/               云端接口（账号、状态、对话、TTS）
   lib/               图标、资料、显示名、备份
 cloudflare/
