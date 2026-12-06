@@ -1,4 +1,4 @@
-/** 专注结束提醒引擎。提示音和语音共用受页面可见性控制的输出。 */
+/** 专注结束提醒引擎。提示音和语音不受页面可见性影响。 */
 
 import type { FocusReminderPrefs, ReminderSound } from './focus-reminder-prefs';
 import { readVoiceAudio, saveVoiceAudio } from './focus-voice-store';
@@ -38,18 +38,13 @@ function ensureContext(): AudioContext | null {
     try {
       ctx = new Ctor();
       output = ctx.createGain();
-      output.gain.value = document.hidden ? 0 : 1;
+      output.gain.value = 1;
       output.connect(ctx.destination);
     } catch {
       return null;
     }
   }
   return ctx;
-}
-
-function syncReminderOutput() {
-  if (output) output.gain.value = document.hidden ? 0 : 1;
-  if (document.hidden) getSynth()?.cancel();
 }
 
 /** 首次用户手势时调用，解锁音频（自动播放策略要求）。 */
@@ -209,11 +204,10 @@ export function armReminder(
 
 /** 立即响一次提示音（试听 / 兜底补响）。 */
 export function playReminderNow(sound: ReminderSound) {
-  if (sound === 'none' || document.hidden) return;
+  if (sound === 'none') return;
   const context = ensureContext();
   if (!context) return;
   runWhenRunning(context, () => {
-    if (document.hidden) return;
     const base = context.currentTime + 0.02;
     for (const strike of patternFor(sound)) {
       scheduleStrike(context, base + strike.offset, strike);
@@ -380,7 +374,6 @@ async function downloadVoice(
 
 /** 播放已缓存的云端音色；没有缓存时返回 false 交给调用方回退。 */
 export function playCloudVoice(text: string, prefs: FocusReminderPrefs): boolean {
-  if (document.hidden) return false;
   const content = text.trim();
   if (!CLOUD_TTS_URL || !content) return false;
   const context = ensureContext();
@@ -389,7 +382,6 @@ export function playCloudVoice(text: string, prefs: FocusReminderPrefs): boolean
   // 音频上下文可能还没被手势解锁：直接 start 会排进一条不前进的时间轴，
   // 表现为「返回了 true 却一点声音都没有」。等它真跑起来再播。
   runWhenRunning(context, () => {
-    if (document.hidden) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     const gain = context.createGain();
@@ -431,7 +423,7 @@ export function sortReminderVoices(voices: SpeechSynthesisVoice[]) {
 
 /** 用 TTS 播报文字。返回是否成功交给浏览器语音合成。 */
 export function speakReminder(text: string, prefs: FocusReminderPrefs): boolean {
-  if (typeof document === 'undefined' || document.hidden) return false;
+  if (typeof document === 'undefined') return false;
   const synth = getSynth();
   const content = text.trim();
   if (!synth || !content) return false;
@@ -534,8 +526,4 @@ function bindStorageListener() {
 
 export function initReminderEngine() {
   bindStorageListener();
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', syncReminderOutput);
-    syncReminderOutput();
-  }
 }

@@ -180,7 +180,7 @@ describe('focus-reminder-engine', () => {
     expect(lastContext?.bufferSources.length).toBe(2);
   });
 
-  it('标签页隐藏时静音并阻止新的提示音，回到前台恢复输出', async () => {
+  it('标签页隐藏时仍可排程和播放提示音', async () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     try {
       const engine = await import('../focus-reminder-engine');
@@ -190,9 +190,12 @@ describe('focus-reminder-engine', () => {
       expect(context.gains[0]?.gain.value).toBe(1);
       hidden.mockReturnValue(true);
       document.dispatchEvent(new Event('visibilitychange'));
-      expect(context.gains[0]?.gain.value).toBe(0);
+      expect(context.gains[0]?.gain.value).toBe(1);
       engine.playReminderNow('bell');
-      expect(context.oscillators).toHaveLength(6);
+      expect(context.oscillators).toHaveLength(12);
+      engine.armReminder(Date.now() + 30_000, 'soft', { onDue: vi.fn(), onSpeak: vi.fn() });
+      expect(engine.hasArmedReminder()).toBe(true);
+      expect(context.oscillators).toHaveLength(14);
       hidden.mockReturnValue(false);
       document.dispatchEvent(new Event('visibilitychange'));
       expect(context.gains[0]?.gain.value).toBe(1);

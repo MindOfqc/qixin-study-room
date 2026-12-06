@@ -161,10 +161,10 @@ function speakNow(prefs: ReturnType<typeof loadReminderPrefs>) {
   return speakReminder(prefs.text, prefs);
 }
 
-/** 在前台用音频时钟对齐提示音和计时结束。 */
+/** 用音频时钟对齐提示音和计时结束，切到其他标签页时继续排程。 */
 function armReminderForRound() {
   const prefs = loadReminderPrefs();
-  if (!prefs.enabled || expiresAt === null || document.hidden) {
+  if (!prefs.enabled || expiresAt === null) {
     cancelReminder();
     return;
   }
@@ -198,7 +198,7 @@ function recordCompletedFocusSession(minutes: number, completedAt: number) {
   scheduleSaveStudyRoom();
 }
 
-function handleExpire(fromAudio = false, silent = document.hidden) {
+function handleExpire(fromAudio = false) {
   // 音频回调与主线程定时器可能同时到达，只处理一次。
   if (!isRunning.value) return;
   // 由计时器结算时清除旧排程，避免浏览器恢复后重复响铃。
@@ -215,11 +215,11 @@ function handleExpire(fromAudio = false, silent = document.hidden) {
     flashTitle();
   }
   // 提示音没排上（比如音频被浏览器拦着）时立刻补一声。
-  if (!silent && fireClaimed && prefs.enabled && !hasArmedReminder() && prefs.sound !== 'none') {
+  if (fireClaimed && prefs.enabled && !hasArmedReminder() && prefs.sound !== 'none') {
     playReminderNow(prefs.sound);
   }
   // 定时器兜底这条路没有音频回调，语音也要在这里补播。
-  if (!silent && fireClaimed && !fromAudio && prefs.enabled && prefs.useVoice && wasFocus) {
+  if (fireClaimed && !fromAudio && prefs.enabled && prefs.useVoice && wasFocus) {
     speakNow(prefs);
   }
 
@@ -309,18 +309,15 @@ function clearTimer() {
 }
 
 function onVisibility() {
-  if (document.hidden) {
-    cancelReminder();
-    return;
-  }
+  if (document.hidden) return;
   restoreTitle();
   if (!isRunning.value || expiresAt === null) return;
   if (expiresAt <= Date.now()) {
-    handleExpire(false, true);
+    handleExpire(false);
     return;
   }
   remaining.value = secondsUntil(expiresAt);
-  armReminderForRound();
+  if (!hasArmedReminder()) armReminderForRound();
 }
 
 onMounted(() => {
